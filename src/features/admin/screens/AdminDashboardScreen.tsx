@@ -3,10 +3,11 @@ import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   ClipboardList,
-  Lock,
+  LogIn,
   LogOut,
   Package,
   Settings,
+  ShieldCheck,
   Users,
 } from "lucide-react";
 import { useAuth } from "@/core/context/AuthContext";
@@ -33,6 +34,7 @@ import { BookingsTab } from "@/features/admin/components/BookingsTab";
 import { ProductsTab } from "@/features/admin/components/ProductsTab";
 import { CustomersTab } from "@/features/admin/components/CustomersTab";
 import { ShopSettingsTab } from "@/features/admin/components/ShopSettingsTab";
+import { SHOP_IMAGES } from "@/shared/utils/constants/images";
 import { appToast } from "@/shared/utils/helpers/appToast";
 
 type AdminTab = "bookings" | "products" | "customers" | "settings";
@@ -67,7 +69,7 @@ export const AdminDashboardScreen: React.FC = () => {
       setMembers(m);
       setSettings(s);
     } catch {
-      appToast.error("Failed to load data (check Firestore Rules)");
+      appToast.error("Failed to load data (check database rules)");
     } finally {
       setLoadingData(false);
     }
@@ -97,7 +99,9 @@ export const AdminDashboardScreen: React.FC = () => {
       );
     } catch {
       appToast.error(
-        lang === "en" ? "Invalid email or password" : "తప్పు ఈమెయిల్ లేదా పాస్‌వర్డ్",
+        lang === "en"
+          ? "Invalid email or password"
+          : "తప్పు ఈమెయిల్ లేదా పాస్‌వర్డ్",
       );
     } finally {
       setLoggingIn(false);
@@ -113,57 +117,94 @@ export const AdminDashboardScreen: React.FC = () => {
   }
 
   if (!user) {
+    const loginShopName =
+      lang === "en" && settings.shopName === DEFAULT_SITE_SETTINGS.shopName
+        ? "Sri Ganesh Steels & Cement"
+        : settings.shopName;
+
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F1F5F9] p-4">
-        <div className="w-full max-w-md rounded-2xl border border-[#CBD5E1] bg-white p-6 shadow-xl">
-          <div className="mb-5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-10 items-center justify-center rounded-xl bg-[#0F294A] text-[#FBBF24]">
-                <Lock className="size-5" />
+      <div className="flex min-h-[100dvh] flex-col bg-[#F1F5F9]">
+        {/* Fixed Top Navbar (without Customer & Admin buttons) */}
+        <header className="sticky top-0 z-40 border-b border-[#F59E0B]/30 bg-gradient-to-r from-[#091C34] via-[#0F294A] to-[#163B6B] text-white shadow-lg">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+            <div className="flex items-center gap-3">
+              <div className="size-10 shrink-0 overflow-hidden rounded-xl border-2 border-[#FBBF24] bg-white sm:size-11">
+                <img
+                  src={settings.logoUrl || SHOP_IMAGES.logo}
+                  alt={loginShopName}
+                  className="size-full object-cover"
+                />
               </div>
               <div>
-                <h1 className="text-lg font-extrabold text-[#0F294A]">
-                  {t.admin.loginTitle}
+                <h1 className="text-sm font-extrabold text-[#FBBF24] sm:text-lg">
+                  {loginShopName}
                 </h1>
-                <p className="text-xs text-[#64748B]">
-                  Sri Ganesh Steels &amp; Cement
+                <p className="text-[11px] text-[#CBD5E1] sm:text-xs">
+                  {t.admin.loginTitle}
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-1.5">
-              <LanguageToggle className="border-[#CBD5E1] bg-[#0F294A]" />
-              <Button variant="ghost" size="sm" onClick={() => navigate("/")}>
+
+            <div className="flex items-center gap-2">
+              <LanguageToggle />
+              <Button
+                variant="outlineLight"
+                size="sm"
+                onClick={() => navigate("/")}
+              >
                 <ArrowLeft className="size-4" />
                 {t.common.home}
               </Button>
             </div>
           </div>
+        </header>
 
-          <form onSubmit={handleLogin} className="space-y-4">
-            <FormInput
-              label={t.admin.ownerEmail}
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="owner@gmail.com"
-            />
-            <FormInput
-              label={t.admin.password}
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-            />
-            <Button
-              type="submit"
-              variant="gold"
-              size="lg"
-              className="w-full"
-              disabled={loggingIn}
-            >
-              {loggingIn ? t.admin.loggingIn : t.admin.loginBtn}
-            </Button>
-          </form>
+        {/* Centered Login Card */}
+        <div className="flex flex-1 items-center justify-center p-4 sm:p-6">
+          <div className="w-full max-w-md rounded-3xl border border-[#CBD5E1] bg-white p-6 shadow-xl sm:p-8">
+            <div className="mb-6 flex flex-col items-center text-center">
+              <div className="mb-3 size-16 overflow-hidden rounded-2xl border-2 border-[#F59E0B] bg-white shadow-md">
+                <img
+                  src={settings.logoUrl || SHOP_IMAGES.logo}
+                  alt="Sri Ganesh Steels"
+                  className="size-full object-cover"
+                />
+              </div>
+              <h2 className="text-xl font-extrabold text-[#0F294A]">
+                {t.admin.loginTitle}
+              </h2>
+              <p className="mt-1 text-xs font-semibold text-[#64748B]">
+                {loginShopName}
+              </p>
+            </div>
+
+            <form onSubmit={handleLogin} className="space-y-4">
+              <FormInput
+                label={t.admin.ownerEmail}
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="owner@gmail.com"
+              />
+              <FormInput
+                label={t.admin.password}
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+              />
+              <Button
+                type="submit"
+                variant="gold"
+                size="lg"
+                className="mt-2 w-full"
+                disabled={loggingIn}
+              >
+                <LogIn className="size-4" />
+                {loggingIn ? t.admin.loggingIn : t.admin.loginBtn}
+              </Button>
+            </form>
+          </div>
         </div>
       </div>
     );
@@ -180,15 +221,25 @@ export const AdminDashboardScreen: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F1F5F9] text-[#0F172A]">
-      <header className="sticky top-0 z-40 bg-gradient-to-r from-[#091C34] to-[#163B6B] text-white shadow-md">
+      <header className="sticky top-0 z-40 border-b border-[#F59E0B]/30 bg-gradient-to-r from-[#091C34] to-[#163B6B] text-white shadow-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-          <div>
-            <h1 className="text-lg font-extrabold text-[#FBBF24]">
-              ⚡ {displayShopName} — {t.admin.panelTitle}
-            </h1>
-            <p className="text-xs text-[#CBD5E1]">
-              {t.admin.loggedInAs}: {user.email}
-            </p>
+          <div className="flex items-center gap-3">
+            <div className="size-10 shrink-0 overflow-hidden rounded-lg border border-[#FBBF24] bg-white">
+              <img
+                src={settings.logoUrl || SHOP_IMAGES.logo}
+                alt={displayShopName}
+                className="size-full object-cover"
+              />
+            </div>
+            <div>
+              <h1 className="flex items-center gap-1.5 text-lg font-extrabold text-[#FBBF24]">
+                <ShieldCheck className="size-5" />
+                {displayShopName} — {t.admin.panelTitle}
+              </h1>
+              <p className="text-xs text-[#CBD5E1]">
+                {t.admin.loggedInAs}: {user.email}
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

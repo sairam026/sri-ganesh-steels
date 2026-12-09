@@ -10,8 +10,10 @@ import {
 } from "firebase/database";
 import { rtdb } from "@/core/services/firebase";
 import {
+  calculatePainterCommission,
   calculateStamps,
   DEFAULT_SITE_SETTINGS,
+  generateBillId,
   type Booking,
   type BookingStatus,
   type Member,
@@ -75,15 +77,17 @@ export async function deleteProduct(id: string): Promise<void> {
 
 // ---------------- BOOKINGS ----------------
 export async function createBooking(
-  booking: Omit<Booking, "id" | "status" | "createdAt">,
-): Promise<string> {
+  booking: Omit<Booking, "id" | "billId" | "status" | "createdAt">,
+): Promise<{ id: string; billId: string }> {
+  const billId = generateBillId();
   const newRef = push(ref(rtdb, "bookings"));
   await set(newRef, {
     ...booking,
+    billId,
     status: "pending",
     createdAt: serverTimestamp(),
   });
-  return newRef.key ?? "";
+  return { id: newRef.key ?? "", billId };
 }
 
 export async function fetchBookings(): Promise<Booking[]> {
@@ -91,7 +95,11 @@ export async function fetchBookings(): Promise<Booking[]> {
   if (!snap.exists()) return [];
   const raw = snap.val() as Record<string, Omit<Booking, "id">>;
   return Object.entries(raw)
-    .map(([id, data]) => ({ id, ...data }))
+    .map(([id, data]) => ({
+      ...data,
+      id,
+      billId: data.billId ?? `SGS-${id.slice(-6).toUpperCase()}`,
+    }))
     .sort((a, b) => Number(b.createdAt ?? 0) - Number(a.createdAt ?? 0));
 }
 
@@ -112,6 +120,25 @@ interface StoredMemberNode extends Member {
   redemptions?: Record<string, Omit<RewardRedemption, "id">>;
 }
 
+function normalizeMember(node: StoredMemberNode): Member {
+  const totalBags = node.totalBags ?? 0;
+  const rewardsGivenCount = node.rewardsGivenCount ?? 0;
+  const cycleBags =
+    node.cycleBags ?? Math.max(0, totalBags - rewardsGivenCount * 500);
+
+  return {
+    ...node,
+    totalBags,
+    cycleBags,
+    rewardsGivenCount,
+    totalAmount: node.totalAmount ?? 0,
+    totalCommission: node.totalCommission ?? 0,
+    commissionPaid: node.commissionPaid ?? 0,
+    points: node.points ?? 0,
+    stamps: calculateStamps(cycleBags),
+  };
+}
+
 export async function fetchMemberByPhone(phone: string): Promise<{
   member: Member | null;
   transactions: PurchaseTransaction[];
@@ -126,7 +153,11 @@ export async function fetchMemberByPhone(phone: string): Promise<{
   const node = snap.val() as StoredMemberNode;
   const transactions = node.transactions
     ? Object.entries(node.transactions)
-        .map(([id, tx]) => ({ id, ...tx }))
+        .map(([id, tx]) => ({
+          ...tx,
+          id,
+          commissionEarned: tx.commissionEarned ?? 0,
+        }))
         .sort((a, b) => b.date.localeCompare(a.date))
     : [];
 
@@ -137,7 +168,7 @@ export async function fetchMemberByPhone(phone: string): Promise<{
     : [];
 
   const { transactions: _t, redemptions: _r, ...member } = node;
-  return { member, transactions, redemptions };
+  return { member: normalizeMember(member), transactions, redemptions };
 }
 
 export async function fetchAllMembers(): Promise<Member[]> {
@@ -145,7 +176,9 @@ export async function fetchAllMembers(): Promise<Member[]> {
   if (!snap.exists()) return [];
   const raw = snap.val() as Record<string, StoredMemberNode>;
   return Object.values(raw)
-    .map(({ transactions: _t, redemptions: _r, ...member }) => member)
+    .map(({ transactions: _t, redemptions: _r, ...member }) =>
+      normalizeMember(member),
+    )
     .sort((a, b) => Number(b.updatedAt ?? 0) - Number(a.updatedAt ?? 0));
 }
 
@@ -162,12 +195,20 @@ export async function recordCustomerPurchase(params: {
 }): Promise<Member> {
   const cleanPhone = params.phone.replace(/\D/g, "");
   const memberRef = ref(rtdb, `members/${cleanPhone}`);
+  const commissionEarned =
+    params.role === "painter" ? calculatePainterCommission(params.amount) : 0;
 
   const result = await runTransaction(memberRef, (current) => {
     const prev = (current as StoredMemberNode | null) ?? null;
+    const prevRewards = prev?.rewardsGivenCount ?? 0;
+    const prevCycleBags =
+      prev?.cycleBags ??
+      Math.max(0, (prev?.totalBags ?? 0) - prevRewards * 500);
     const newBags = (prev?.totalBags ?? 0) + params.bags;
+    const newCycleBags = prevCycleBags + params.bags;
     const newAmount = (prev?.totalAmount ?? 0) + params.amount;
     const newPoints = (prev?.points ?? 0) + params.pointsAdded;
+    const newCommission = (prev?.totalCommission ?? 0) + commissionEarned;
 
     return {
       ...(prev ?? {}),
@@ -176,9 +217,13 @@ export async function recordCustomerPurchase(params: {
       village: params.village.trim() || prev?.village || "Chandur",
       role: params.role,
       totalBags: newBags,
+      cycleBags: newCycleBags,
+      rewardsGivenCount: prevRewards,
       totalAmount: newAmount,
+      totalCommission: newCommission,
+      commissionPaid: prev?.commissionPaid ?? 0,
       points: newPoints,
-      stamps: calculateStamps(newBags),
+      stamps: calculateStamps(newCycleBags),
       status: "Active",
       updatedAt: Date.now(),
     };
@@ -191,19 +236,19 @@ export async function recordCustomerPurchase(params: {
       itemSummary: params.itemSummary.trim() || `${params.bags} Bags`,
       bags: params.bags,
       amount: params.amount,
+      commissionEarned,
       pointsAdded: params.pointsAdded,
     });
   }
 
   const saved = result.snapshot.val() as StoredMemberNode;
   const { transactions: _t, redemptions: _r, ...member } = saved;
-  return member;
+  return normalizeMember(member);
 }
 
-export async function giveMemberReward(
+export async function settlePainterCommission(
   phone: string,
-  rewardLabel: string,
-  pointsToDeduct = 200,
+  amountToPay: number,
 ): Promise<void> {
   const cleanPhone = phone.replace(/\D/g, "");
   const memberRef = ref(rtdb, `members/${cleanPhone}`);
@@ -213,7 +258,7 @@ export async function giveMemberReward(
     const prev = current as StoredMemberNode;
     return {
       ...prev,
-      points: Math.max(0, (prev.points ?? 0) - pointsToDeduct),
+      commissionPaid: (prev.commissionPaid ?? 0) + Math.max(0, amountToPay),
       updatedAt: Date.now(),
     };
   });
@@ -221,8 +266,39 @@ export async function giveMemberReward(
   const redemptionRef = push(ref(rtdb, `members/${cleanPhone}/redemptions`));
   await set(redemptionRef, {
     redeemedAt: new Date().toISOString().slice(0, 10),
-    rewardLabel,
-    pointsDeducted: pointsToDeduct,
+    rewardLabel: `8% Painter Commission Paid: ₹${amountToPay.toLocaleString("en-IN")}`,
+    pointsDeducted: 0,
+  });
+}
+
+export async function giveMemberReward(phone: string): Promise<void> {
+  const cleanPhone = phone.replace(/\D/g, "");
+  const memberRef = ref(rtdb, `members/${cleanPhone}`);
+
+  await runTransaction(memberRef, (current) => {
+    if (!current) return current;
+    const prev = current as StoredMemberNode;
+    const prevRewards = prev.rewardsGivenCount ?? 0;
+    const prevCycleBags =
+      prev.cycleBags ??
+      Math.max(0, (prev.totalBags ?? 0) - prevRewards * 500);
+    const nextCycleBags = Math.max(0, prevCycleBags - 500);
+
+    return {
+      ...prev,
+      cycleBags: nextCycleBags,
+      rewardsGivenCount: prevRewards + 1,
+      stamps: calculateStamps(nextCycleBags),
+      points: Math.max(0, (prev.points ?? 0) - 200),
+      updatedAt: Date.now(),
+    };
+  });
+
+  const redemptionRef = push(ref(rtdb, `members/${cleanPhone}/redemptions`));
+  await set(redemptionRef, {
+    redeemedAt: new Date().toISOString().slice(0, 10),
+    rewardLabel: "Reward Given (500 Cement Bags Completed)",
+    pointsDeducted: 0,
   });
 }
 

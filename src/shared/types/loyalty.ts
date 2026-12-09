@@ -1,14 +1,18 @@
-export type MemberRole = "mason" | "painter" | "customer";
+export type MemberRole = "mason" | "painter" | "customer" | "";
 
 export interface Member {
   phone: string; // 10-digit ID
   name: string;
   village: string;
   role: MemberRole;
-  totalBags: number;
+  totalBags: number; // lifetime total cement bags
+  cycleBags: number; // bags in current 500-bag reward cycle
+  rewardsGivenCount: number; // how many 500-bag rewards received
   totalAmount: number;
+  totalCommission: number; // 8% commission earned by painters
+  commissionPaid: number;
   points: number;
-  stamps: number; // 1 stamp per 50 bags
+  stamps: number; // 1 stamp per 50 bags in current cycle
   status: "Active" | "Inactive";
   updatedAt?: unknown;
 }
@@ -16,9 +20,10 @@ export interface Member {
 export interface PurchaseTransaction {
   id: string;
   date: string; // YYYY-MM-DD
-  itemSummary: string; // e.g., "50 Cements"
+  itemSummary: string; // e.g., "50 Cements" or "Asian Paints Buckets"
   bags: number;
   amount: number;
+  commissionEarned: number; // 8% of amount for painters
   pointsAdded: number;
 }
 
@@ -36,9 +41,9 @@ export interface Product {
   name: string;
   category: ProductCategory;
   brand: string;
-  unit: string; // e.g. "Bag", "Kg", "Ton", "Litre", "Piece"
-  price: number; // 0 means "Call for Best Wholesale Price"
-  stock: number; // 0 means "No Stock"
+  unit: string;
+  price: number;
+  stock: number;
   description: string;
   imageUrl?: string;
   updatedAt?: unknown;
@@ -48,6 +53,7 @@ export type BookingStatus = "pending" | "confirmed" | "cancelled";
 
 export interface Booking {
   id: string;
+  billId: string;
   productId: string;
   productName: string;
   unit: string;
@@ -79,11 +85,26 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
 };
 
 export const BAGS_PER_STAMP = 50;
-export const STAMPS_FOR_VOUCHER = 10;
+export const BAGS_FOR_REWARD = 500;
+export const STAMPS_FOR_REWARD = 10;
 export const POINTS_GOAL = 200;
+export const PAINTER_COMMISSION_RATE = 0.08; // 8%
 
 export function calculateStamps(totalBags: number): number {
   return Math.floor(Math.max(0, totalBags) / BAGS_PER_STAMP);
+}
+
+export function calculatePainterCommission(amount: number): number {
+  return Math.round(Math.max(0, amount) * PAINTER_COMMISSION_RATE);
+}
+
+export function generateBillId(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  const rand = Math.floor(1000 + Math.random() * 9000);
+  return `SGS-${y}${m}${d}-${rand}`;
 }
 
 export function getMemberLevel(points: number): {
@@ -92,23 +113,23 @@ export function getMemberLevel(points: number): {
   labelEn: string;
 } {
   if (points >= 200) {
-    return { level: 4, labelTe: "🏆 మెగా గిఫ్ట్ అర్హత!", labelEn: "Mega Gift Eligible" };
+    return { level: 4, labelTe: "మెగా గిఫ్ట్ అర్హత!", labelEn: "Mega Gift Eligible" };
   }
   if (points >= 150) {
-    return { level: 3, labelTe: "🥇 గోల్డ్ లెవెల్ (Level 3)", labelEn: "Gold Level" };
+    return { level: 3, labelTe: "గోల్డ్ లెవెల్ (Level 3)", labelEn: "Gold Level" };
   }
   if (points >= 100) {
-    return { level: 2, labelTe: "🥈 సిల్వర్ స్టార్ (Level 2)", labelEn: "Silver Star" };
+    return { level: 2, labelTe: "సిల్వర్ స్టార్ (Level 2)", labelEn: "Silver Star" };
   }
   if (points >= 50) {
-    return { level: 1, labelTe: "⭐ బ్రాంజ్ లెవెల్ (Level 1)", labelEn: "Bronze Level" };
+    return { level: 1, labelTe: "బ్రాంజ్ లెవెల్ (Level 1)", labelEn: "Bronze Level" };
   }
-  return { level: 0, labelTe: "🧱 స్టార్టర్ మెంబర్", labelEn: "Starter Member" };
+  return { level: 0, labelTe: "స్టార్టర్ మెంబర్", labelEn: "Starter Member" };
 }
 
 export const CATEGORY_LABELS: Record<ProductCategory, string> = {
-  cement: "🧱 సిమెంట్ (Cement)",
-  steel: "🔩 స్టీల్ & ఐరన్ (Steel)",
-  paints: "🎨 పెయింట్స్ (Paints)",
-  hardware: "🏠 రూఫింగ్ & హార్డ్‌వేర్",
+  cement: "Cement",
+  steel: "Steel & Iron",
+  paints: "Paints",
+  hardware: "Roofing & Hardware",
 };

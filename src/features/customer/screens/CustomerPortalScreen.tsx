@@ -8,6 +8,14 @@ import {
   ShoppingCart,
   Award,
   AlertCircle,
+  Phone,
+  MapPin,
+  Hammer,
+  Paintbrush,
+  User,
+  Receipt,
+  IndianRupee,
+  XCircle,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
@@ -15,6 +23,10 @@ import { FormInput } from "@/shared/components/widgets/inputs/FormInput";
 import { PrimaryModal } from "@/shared/components/widgets/Modal/PrimaryModal";
 import { AppLoader } from "@/shared/components/loader/AppLoader";
 import { LanguageToggle } from "@/shared/components/widgets/LanguageToggle";
+import {
+  PaginationBar,
+  paginateItems,
+} from "@/shared/components/ui/pagination";
 import { useLanguage } from "@/core/context/LanguageContext";
 import {
   Table,
@@ -31,10 +43,11 @@ import {
   fetchSiteSettings,
 } from "@/core/services/shopService";
 import {
+  BAGS_FOR_REWARD,
   DEFAULT_SITE_SETTINGS,
   getMemberLevel,
   POINTS_GOAL,
-  STAMPS_FOR_VOUCHER,
+  STAMPS_FOR_REWARD,
   type Member,
   type Product,
   type ProductCategory,
@@ -42,6 +55,7 @@ import {
   type RewardRedemption,
   type SiteSettings,
 } from "@/shared/types/loyalty";
+import { SHOP_IMAGES } from "@/shared/utils/constants/images";
 import { appToast } from "@/shared/utils/helpers/appToast";
 
 export const CustomerPortalScreen: React.FC = () => {
@@ -53,6 +67,8 @@ export const CustomerPortalScreen: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<
     "all" | ProductCategory
   >("all");
+  const [productsPage, setProductsPage] = useState(1);
+  const [historyPage, setHistoryPage] = useState(1);
 
   // Booking Modal State
   const [bookingProduct, setBookingProduct] = useState<Product | null>(null);
@@ -62,6 +78,7 @@ export const CustomerPortalScreen: React.FC = () => {
   const [bookQty, setBookQty] = useState("1");
   const [bookNote, setBookNote] = useState("");
   const [submittingBooking, setSubmittingBooking] = useState(false);
+  const [confirmedBillId, setConfirmedBillId] = useState<string | null>(null);
 
   // Loyalty Lookup State
   const [lookupPhone, setLookupPhone] = useState("");
@@ -121,7 +138,7 @@ export const CustomerPortalScreen: React.FC = () => {
 
     setSubmittingBooking(true);
     try {
-      await createBooking({
+      const res = await createBooking({
         productId: bookingProduct.id,
         productName: bookingProduct.name,
         unit: bookingProduct.unit,
@@ -133,9 +150,10 @@ export const CustomerPortalScreen: React.FC = () => {
       });
       appToast.success(
         t.customer.bookingSuccessTitle,
-        t.customer.bookingSuccessDesc,
+        `${t.customer.billIdLabel}: ${res.billId}`,
       );
       setBookingProduct(null);
+      setConfirmedBillId(res.billId);
       setCustName("");
       setCustPhone("");
       setCustVillage("");
@@ -167,6 +185,7 @@ export const CustomerPortalScreen: React.FC = () => {
       setMember(res.member);
       setTransactions(res.transactions);
       setRedemptions(res.redemptions);
+      setHistoryPage(1);
       setLookupDone(true);
     } catch {
       appToast.error("Error fetching member details");
@@ -176,17 +195,33 @@ export const CustomerPortalScreen: React.FC = () => {
   };
 
   const progressPct = member
-    ? Math.min(100, Math.round((member.points / POINTS_GOAL) * 100))
+    ? Math.min(100, Math.round((member.cycleBags / BAGS_FOR_REWARD) * 100))
     : 0;
-  const remainingPts = member ? Math.max(0, POINTS_GOAL - member.points) : 0;
+  const remainingBags = member
+    ? Math.max(0, BAGS_FOR_REWARD - member.cycleBags)
+    : 0;
   const remainingStamps = member
-    ? Math.max(0, STAMPS_FOR_VOUCHER - member.stamps)
+    ? Math.max(0, STAMPS_FOR_REWARD - member.stamps)
+    : 0;
+  const {
+    pagedItems: pagedProducts,
+    totalPages: productTotalPages,
+    safePage: productSafePage,
+  } = paginateItems(filteredProducts, productsPage, 9);
+
+  const {
+    pagedItems: pagedTransactions,
+    totalPages: historyTotalPages,
+    safePage: historySafePage,
+  } = paginateItems(transactions, historyPage, 10);
+  const pendingCommission = member
+    ? Math.max(0, member.totalCommission - member.commissionPaid)
     : 0;
 
   return (
     <div className="min-h-screen bg-[#F1F5F9] text-[#0F172A]">
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-gradient-to-r from-[#091C34] to-[#163B6B] text-white shadow-md">
+      <header className="sticky top-0 z-40 border-b border-[#F59E0B]/30 bg-gradient-to-r from-[#091C34] to-[#163B6B] text-white shadow-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <div className="flex items-center gap-3">
             <Button
@@ -197,6 +232,13 @@ export const CustomerPortalScreen: React.FC = () => {
               <ArrowLeft className="size-4" />
               {t.common.home}
             </Button>
+            <div className="size-10 shrink-0 overflow-hidden rounded-lg border border-[#FBBF24] bg-white">
+              <img
+                src={settings.logoUrl || SHOP_IMAGES.logo}
+                alt={displayShopName}
+                className="size-full object-cover"
+              />
+            </div>
             <div>
               <h1 className="text-base font-extrabold text-[#FBBF24] sm:text-lg">
                 {displayShopName} — {t.customer.portalTitle}
@@ -211,7 +253,8 @@ export const CustomerPortalScreen: React.FC = () => {
             <LanguageToggle />
             <a href={`tel:${settings.phone}`}>
               <Button variant="gold" size="sm">
-                📞 {settings.phone}
+                <Phone className="size-4" />
+                {settings.phone}
               </Button>
             </a>
           </div>
@@ -219,7 +262,7 @@ export const CustomerPortalScreen: React.FC = () => {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-        {/* SECTION 1: LOYALTY POINTS & PURCHASE HISTORY LOOKUP */}
+        {/* SECTION 1: LOYALTY POINTS / PAINTER 8% COMMISSION LOOKUP */}
         <section className="rounded-2xl border border-[#CBD5E1] bg-white p-5 shadow-sm">
           <h2 className="mb-3 flex items-center gap-2 text-lg font-extrabold text-[#0F294A]">
             <Award className="size-5 text-[#F59E0B]" />
@@ -245,6 +288,7 @@ export const CustomerPortalScreen: React.FC = () => {
               disabled={searchingMember}
               className="shrink-0"
             >
+              <Search className="size-4" />
               {searchingMember ? t.customer.searchingBtn : t.customer.lookupBtn}
             </Button>
           </form>
@@ -278,6 +322,13 @@ export const CustomerPortalScreen: React.FC = () => {
                             : "default"
                       }
                     >
+                      {member.role === "painter" ? (
+                        <Paintbrush className="size-3" />
+                      ) : member.role === "mason" ? (
+                        <Hammer className="size-3" />
+                      ) : (
+                        <User className="size-3" />
+                      )}
                       {member.role === "painter"
                         ? t.customer.rolePainter
                         : member.role === "mason"
@@ -286,12 +337,19 @@ export const CustomerPortalScreen: React.FC = () => {
                     </Badge>
                     <Badge variant="success">{member.status}</Badge>
                   </div>
-                  <p className="text-xs text-[#64748B]">
-                    📍 {member.village} • 📞 {member.phone}
+                  <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="size-3" /> {member.village}
+                    </span>
+                    <span>•</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Phone className="size-3" /> {member.phone}
+                    </span>
                   </p>
                 </div>
 
                 <Badge variant="gold" className="px-3 py-1 text-sm">
+                  <Award className="size-3.5" />
                   {lang === "en"
                     ? getMemberLevel(member.points).labelEn
                     : getMemberLevel(member.points).labelTe}
@@ -300,38 +358,80 @@ export const CustomerPortalScreen: React.FC = () => {
 
               {/* Key Stats */}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
-                  <span className="text-xs text-[#64748B]">
-                    {t.customer.totalBags}
-                  </span>
-                  <strong className="mt-0.5 block text-lg text-[#0F294A]">
-                    {member.totalBags} Bags
-                  </strong>
-                </div>
-                <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
-                  <span className="text-xs text-[#64748B]">
-                    {t.customer.totalSpent}
-                  </span>
-                  <strong className="mt-0.5 block text-lg text-[#0F294A]">
-                    ₹{member.totalAmount.toLocaleString("en-IN")}
-                  </strong>
-                </div>
-                <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
-                  <span className="text-xs text-[#64748B]">
-                    {t.customer.stampsLabel}
-                  </span>
-                  <strong className="mt-0.5 block text-lg text-[#D97706]">
-                    {member.stamps} / {STAMPS_FOR_VOUCHER}
-                  </strong>
-                </div>
-                <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
-                  <span className="text-xs text-[#64748B]">
-                    {t.customer.pointsLabel}
-                  </span>
-                  <strong className="mt-0.5 block text-lg text-[#10B981]">
-                    {member.points} / {POINTS_GOAL}
-                  </strong>
-                </div>
+                {member.role === "painter" ? (
+                  <>
+                    <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
+                      <span className="text-xs text-[#64748B]">
+                        {t.customer.totalSpent}
+                      </span>
+                      <strong className="mt-0.5 block text-lg text-[#0F294A]">
+                        ₹{member.totalAmount.toLocaleString("en-IN")}
+                      </strong>
+                    </div>
+                    <div className="rounded-xl border border-[#FCE7F3] bg-[#FDF2F8] p-3">
+                      <span className="text-xs text-[#9D174D]">
+                        {t.customer.commission10Label}
+                      </span>
+                      <strong className="mt-0.5 block text-lg text-[#DB2777]">
+                        ₹{member.totalCommission.toLocaleString("en-IN")}
+                      </strong>
+                    </div>
+                    <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
+                      <span className="text-xs text-[#64748B]">
+                        {t.customer.pendingCommissionLabel}
+                      </span>
+                      <strong className="mt-0.5 block text-lg text-[#D97706]">
+                        ₹{pendingCommission.toLocaleString("en-IN")}
+                      </strong>
+                    </div>
+                    <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
+                      <span className="text-xs text-[#64748B]">
+                        {t.customer.pointsLabel}
+                      </span>
+                      <strong className="mt-0.5 block text-lg text-[#10B981]">
+                        {member.points} / {POINTS_GOAL}
+                      </strong>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
+                      <span className="text-xs text-[#64748B]">
+                        {t.customer.totalBags}
+                      </span>
+                      <strong className="mt-0.5 block text-lg text-[#0F294A]">
+                        {member.totalBags} Bags
+                      </strong>
+                      <span className="text-[11px] font-semibold text-[#64748B]">
+                        Cycle: {member.cycleBags} / {BAGS_FOR_REWARD}
+                      </span>
+                    </div>
+                    <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
+                      <span className="text-xs text-[#64748B]">
+                        {t.customer.totalSpent}
+                      </span>
+                      <strong className="mt-0.5 block text-lg text-[#0F294A]">
+                        ₹{member.totalAmount.toLocaleString("en-IN")}
+                      </strong>
+                    </div>
+                    <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
+                      <span className="text-xs text-[#64748B]">
+                        {t.customer.stampsLabel}
+                      </span>
+                      <strong className="mt-0.5 block text-lg text-[#D97706]">
+                        {member.stamps} / {STAMPS_FOR_REWARD}
+                      </strong>
+                    </div>
+                    <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
+                      <span className="text-xs text-[#64748B]">
+                        Rewards Received
+                      </span>
+                      <strong className="mt-0.5 block text-lg text-[#10B981]">
+                        {member.rewardsGivenCount}
+                      </strong>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Progress Bar */}
@@ -346,16 +446,18 @@ export const CustomerPortalScreen: React.FC = () => {
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
-                <p className="mt-2 text-xs font-semibold text-[#0F294A]">
-                  {remainingPts === 0 || remainingStamps === 0
+                <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-[#0F294A]">
+                  <Award className="size-4 text-[#F59E0B]" />
+                  {remainingBags === 0 || remainingStamps === 0
                     ? t.customer.eligibleMsg
-                    : t.customer.remainingMsg(remainingPts, remainingStamps)}
+                    : t.customer.remainingMsg(remainingBags, remainingStamps)}
                 </p>
               </div>
 
               {/* Purchase History Table */}
               <div>
-                <h4 className="mb-2 text-sm font-extrabold text-[#0F294A]">
+                <h4 className="mb-2 flex items-center gap-1.5 text-sm font-extrabold text-[#0F294A]">
+                  <Receipt className="size-4 text-[#2563EB]" />
                   {t.customer.historyTitle}
                 </h4>
                 {transactions.length === 0 ? (
@@ -363,6 +465,7 @@ export const CustomerPortalScreen: React.FC = () => {
                     {t.customer.noHistory}
                   </p>
                 ) : (
+                  <>
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -370,11 +473,14 @@ export const CustomerPortalScreen: React.FC = () => {
                         <TableHead>{t.customer.colItem}</TableHead>
                         <TableHead>{t.customer.colBags}</TableHead>
                         <TableHead>{t.customer.colAmount}</TableHead>
+                        {member.role === "painter" && (
+                          <TableHead>{t.customer.colCommission}</TableHead>
+                        )}
                         <TableHead>{t.customer.colPoints}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {transactions.map((tx) => (
+                      {pagedTransactions.map((tx) => (
                         <TableRow key={tx.id}>
                           <TableCell>{tx.date}</TableCell>
                           <TableCell>{tx.itemSummary}</TableCell>
@@ -382,6 +488,11 @@ export const CustomerPortalScreen: React.FC = () => {
                           <TableCell>
                             ₹{tx.amount.toLocaleString("en-IN")}
                           </TableCell>
+                          {member.role === "painter" && (
+                            <TableCell className="font-bold text-[#DB2777]">
+                              +₹{(tx.commissionEarned ?? 0).toLocaleString("en-IN")}
+                            </TableCell>
+                          )}
                           <TableCell className="font-bold text-[#10B981]">
                             +{tx.pointsAdded}
                           </TableCell>
@@ -389,18 +500,29 @@ export const CustomerPortalScreen: React.FC = () => {
                       ))}
                     </TableBody>
                   </Table>
+                  <PaginationBar
+                    page={historySafePage}
+                    totalPages={historyTotalPages}
+                    totalItems={transactions.length}
+                    onPageChange={setHistoryPage}
+                  />
+                  </>
                 )}
               </div>
 
               {redemptions.length > 0 && (
                 <div className="rounded-xl border border-[#F59E0B]/40 bg-[#FFFBEB] p-3">
-                  <h4 className="mb-1 text-xs font-extrabold text-[#92400E]">
+                  <h4 className="mb-1 flex items-center gap-1.5 text-xs font-extrabold text-[#92400E]">
+                    <IndianRupee className="size-3.5" />
                     {t.customer.redeemedTitle}
                   </h4>
                   <ul className="space-y-1 text-xs text-[#78350F]">
                     {redemptions.map((r) => (
-                      <li key={r.id}>
-                        ✅ {r.redeemedAt} — {r.rewardLabel}
+                      <li key={r.id} className="flex items-center gap-1.5">
+                        <CheckCircle2 className="size-3.5 text-[#10B981]" />
+                        <span>
+                          {r.redeemedAt} — {r.rewardLabel}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -427,7 +549,10 @@ export const CustomerPortalScreen: React.FC = () => {
               <Button
                 size="sm"
                 variant={selectedCategory === "all" ? "default" : "outline"}
-                onClick={() => setSelectedCategory("all")}
+                onClick={() => {
+                  setSelectedCategory("all");
+                  setProductsPage(1);
+                }}
               >
                 {t.customer.allCategories}
               </Button>
@@ -437,7 +562,10 @@ export const CustomerPortalScreen: React.FC = () => {
                     key={cat}
                     size="sm"
                     variant={selectedCategory === cat ? "default" : "outline"}
-                    onClick={() => setSelectedCategory(cat)}
+                    onClick={() => {
+                      setSelectedCategory(cat);
+                      setProductsPage(1);
+                    }}
                   >
                     {t.categories[cat]}
                   </Button>
@@ -453,13 +581,14 @@ export const CustomerPortalScreen: React.FC = () => {
               {t.customer.noProducts}
             </div>
           ) : (
+            <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredProducts.map((product) => {
+              {pagedProducts.map((product) => {
                 const outOfStock = product.stock <= 0;
                 return (
                   <div
                     key={product.id}
-                    className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 transition-shadow hover:shadow-md"
+                    className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 transition-all hover:-translate-y-0.5 hover:shadow-md"
                   >
                     <div>
                       {product.imageUrl && (
@@ -472,15 +601,19 @@ export const CustomerPortalScreen: React.FC = () => {
                         </div>
                       )}
 
-                      <div className="mb-2 flex items-center justify-between gap-2">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                         <Badge variant="outline">
                           {t.categories[product.category]}
                         </Badge>
                         {outOfStock ? (
-                          <Badge variant="danger">{t.customer.noStock}</Badge>
+                          <Badge variant="danger">
+                            <XCircle className="size-3" />
+                            {t.customer.noStock}
+                          </Badge>
                         ) : (
                           <Badge variant="success">
-                            {t.customer.inStock(product.stock, product.unit)}
+                            <CheckCircle2 className="size-3" />
+                            {t.customer.inStock(product.stock)}
                           </Badge>
                         )}
                       </div>
@@ -488,11 +621,16 @@ export const CustomerPortalScreen: React.FC = () => {
                       <h3 className="text-base font-extrabold text-[#0F294A]">
                         {product.name}
                       </h3>
-                      {product.brand && (
-                        <p className="text-xs font-semibold text-[#64748B]">
-                          {t.customer.brandLabel}: {product.brand}
-                        </p>
-                      )}
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#64748B]">
+                        {product.brand && (
+                          <span>
+                            {t.customer.brandLabel}: {product.brand}
+                          </span>
+                        )}
+                        <span className="rounded-md bg-[#E2E8F0] px-2 py-0.5 text-[#0F294A]">
+                          Unit: {product.unit}
+                        </span>
+                      </div>
                       {product.description && (
                         <p className="mt-1.5 text-xs text-[#475569]">
                           {product.description}
@@ -517,13 +655,20 @@ export const CustomerPortalScreen: React.FC = () => {
                         }}
                       >
                         <ShoppingCart className="size-4" />
-                        {outOfStock ? "No Stock" : t.customer.bookBtn}
+                        {outOfStock ? t.customer.noStock : t.customer.bookBtn}
                       </Button>
                     </div>
                   </div>
                 );
               })}
             </div>
+            <PaginationBar
+              page={productSafePage}
+              totalPages={productTotalPages}
+              totalItems={filteredProducts.length}
+              onPageChange={setProductsPage}
+            />
+            </>
           )}
         </section>
       </main>
@@ -599,6 +744,38 @@ export const CustomerPortalScreen: React.FC = () => {
             </Button>
           </div>
         </form>
+      </PrimaryModal>
+
+      {/* Booking Confirmed with Bill ID Modal */}
+      <PrimaryModal
+        open={Boolean(confirmedBillId)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmedBillId(null);
+        }}
+        title={t.customer.bookingSuccessTitle}
+        description={t.customer.bookingSuccessDesc}
+        size="sm"
+      >
+        <div className="space-y-4 text-center">
+          <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-[#D1FAE5] text-[#059669]">
+            <Receipt className="size-7" />
+          </div>
+          <div className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-3">
+            <span className="text-xs font-semibold text-[#64748B]">
+              {t.customer.billIdLabel}
+            </span>
+            <p className="mt-0.5 text-lg font-black tracking-wider text-[#0F294A]">
+              {confirmedBillId}
+            </p>
+          </div>
+          <Button
+            variant="gold"
+            className="w-full"
+            onClick={() => setConfirmedBillId(null)}
+          >
+            OK
+          </Button>
+        </div>
       </PrimaryModal>
     </div>
   );

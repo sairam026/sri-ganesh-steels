@@ -25,3 +25,8 @@ dist-ssr
 
 # Environment variables
 .env
+
+
+npx firebase-tools deploy --only hosting
+
+npm run deploy

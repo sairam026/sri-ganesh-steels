@@ -1,7 +1,24 @@
 import React from "react";
-import { Check, Phone, Trash2, X, MessageCircle } from "lucide-react";
+import {
+  Calendar,
+  Check,
+  Phone,
+  Trash2,
+  X,
+  MessageCircle,
+  Receipt,
+  MapPin,
+  Package,
+  Clock,
+  CheckCircle2,
+  XCircle,
+} from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
+import {
+  PaginationBar,
+  paginateItems,
+} from "@/shared/components/ui/pagination";
 import { useLanguage } from "@/core/context/LanguageContext";
 import {
   deleteBooking,
@@ -20,6 +37,8 @@ export const BookingsTab: React.FC<BookingsTabProps> = ({
   onRefresh,
 }) => {
   const { t, lang } = useLanguage();
+  const [page, setPage] = React.useState(1);
+  const { pagedItems, totalPages, safePage } = paginateItems(bookings, page, 8);
 
   const handleStatus = async (id: string, status: BookingStatus) => {
     try {
@@ -40,7 +59,9 @@ export const BookingsTab: React.FC<BookingsTabProps> = ({
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm(lang === "en" ? "Delete this booking?" : "ఈ బుకింగ్‌ను తొలగించాలా?"))
+    if (
+      !confirm(lang === "en" ? "Delete this booking?" : "ఈ బుకింగ్‌ను తొలగించాలా?")
+    )
       return;
     try {
       await deleteBooking(id);
@@ -60,39 +81,79 @@ export const BookingsTab: React.FC<BookingsTabProps> = ({
   }
 
   return (
+    <div>
     <div className="grid gap-3 md:grid-cols-2">
-      {bookings.map((b) => (
+      {pagedItems.map((b) => (
         <div
           key={b.id}
-          className="rounded-2xl border border-[#CBD5E1] bg-[#F8FAFC] p-4"
+          className="rounded-2xl border border-[#CBD5E1] bg-white p-4 shadow-sm"
         >
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
+              <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                <Badge variant="default" className="font-mono text-[11px]">
+                  <Receipt className="size-3" />
+                  {b.billId}
+                </Badge>
+                <Badge
+                  variant={
+                    b.status === "confirmed"
+                      ? "success"
+                      : b.status === "cancelled"
+                        ? "danger"
+                        : "gold"
+                  }
+                >
+                  {b.status === "confirmed" ? (
+                    <CheckCircle2 className="size-3" />
+                  ) : b.status === "cancelled" ? (
+                    <XCircle className="size-3" />
+                  ) : (
+                    <Clock className="size-3" />
+                  )}
+                  {b.status === "confirmed"
+                    ? t.admin.confirmed
+                    : b.status === "cancelled"
+                      ? t.admin.cancelled
+                      : t.admin.pendingCall}
+                </Badge>
+              </div>
               <h3 className="font-extrabold text-[#0F294A]">
-                {b.customerName} ({b.customerPhone})
+                {b.customerName}
               </h3>
-              <p className="text-xs text-[#64748B]">📍 {b.village}</p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
+                <span className="inline-flex items-center gap-1 font-semibold text-[#0F294A]">
+                  <Phone className="size-3 text-[#10B981]" />
+                  {b.customerPhone}
+                </span>
+                <span>•</span>
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="size-3" />
+                  {b.village}
+                </span>
+                {typeof b.createdAt === "number" && b.createdAt > 0 && (
+                  <>
+                    <span>•</span>
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#475569]">
+                      <Calendar className="size-3 text-[#2563EB]" />
+                      {new Date(b.createdAt).toLocaleString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </>
+                )}
+              </p>
             </div>
-            <Badge
-              variant={
-                b.status === "confirmed"
-                  ? "success"
-                  : b.status === "cancelled"
-                    ? "danger"
-                    : "gold"
-              }
-            >
-              {b.status === "confirmed"
-                ? t.admin.confirmed
-                : b.status === "cancelled"
-                  ? t.admin.cancelled
-                  : t.admin.pendingCall}
-            </Badge>
           </div>
 
-          <div className="mt-3 rounded-xl border border-[#E2E8F0] bg-white p-3 text-sm">
-            <p className="font-bold text-[#0F172A]">
-              📦 {b.productName} —{" "}
+          <div className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm">
+            <p className="flex items-center gap-1.5 font-bold text-[#0F172A]">
+              <Package className="size-4 text-[#2563EB]" />
+              <span>{b.productName} —</span>
               <span className="text-[#2563EB]">
                 {b.quantity} {b.unit}
               </span>
@@ -111,7 +172,7 @@ export const BookingsTab: React.FC<BookingsTabProps> = ({
             </a>
             <a
               href={`https://wa.me/91${b.customerPhone}?text=${encodeURIComponent(
-                `Hello ${b.customerName}, contacting you from Sri Ganesh Steels & Cement regarding your booking for ${b.productName} (${b.quantity} ${b.unit}).`,
+                `Hello ${b.customerName}, contacting you from Sri Ganesh Steels & Cement regarding Bill ID ${b.billId} for ${b.productName} (${b.quantity} ${b.unit}).`,
               )}`}
               target="_blank"
               rel="noreferrer"
@@ -152,6 +213,13 @@ export const BookingsTab: React.FC<BookingsTabProps> = ({
           </div>
         </div>
       ))}
+    </div>
+    <PaginationBar
+      page={safePage}
+      totalPages={totalPages}
+      totalItems={bookings.length}
+      onPageChange={setPage}
+    />
     </div>
   );
 };
