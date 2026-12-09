@@ -7,7 +7,6 @@ import {
   LogOut,
   Package,
   Settings,
-  ShieldCheck,
   Users,
 } from "lucide-react";
 import { useAuth } from "@/core/context/AuthContext";
@@ -16,7 +15,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { FormInput } from "@/shared/components/widgets/inputs/FormInput";
 import { AppLoader } from "@/shared/components/loader/AppLoader";
-import { LanguageToggle } from "@/shared/components/widgets/LanguageToggle";
+import { ShopNavbar } from "@/shared/components/layout/ShopNavbar";
 import {
   fetchAllMembers,
   fetchBookings,
@@ -124,40 +123,35 @@ export const AdminDashboardScreen: React.FC = () => {
 
     return (
       <div className="flex min-h-[100dvh] flex-col bg-[#F1F5F9]">
-        {/* Fixed Top Navbar (without Customer & Admin buttons) */}
-        <header className="sticky top-0 z-40 border-b border-[#F59E0B]/30 bg-gradient-to-r from-[#091C34] via-[#0F294A] to-[#163B6B] text-white shadow-lg">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-            <div className="flex items-center gap-3">
-              <div className="size-10 shrink-0 overflow-hidden rounded-xl border-2 border-[#FBBF24] bg-white sm:size-11">
-                <img
-                  src={settings.logoUrl || SHOP_IMAGES.logo}
-                  alt={loginShopName}
-                  className="size-full object-cover"
-                />
-              </div>
-              <div>
-                <h1 className="text-sm font-extrabold text-[#FBBF24] sm:text-lg">
-                  {loginShopName}
-                </h1>
-                <p className="text-[11px] text-[#CBD5E1] sm:text-xs">
-                  {t.admin.loginTitle}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <LanguageToggle />
-              <Button
-                variant="outlineLight"
-                size="sm"
-                onClick={() => navigate("/")}
-              >
-                <ArrowLeft className="size-4" />
-                {t.common.home}
-              </Button>
-            </div>
-          </div>
-        </header>
+        {/* Fixed Top Navbar with Mobile Hamburger (without Customer & Admin buttons) */}
+        <ShopNavbar
+          logoUrl={settings.logoUrl || SHOP_IMAGES.logo}
+          title={loginShopName}
+          subtitle={t.admin.loginTitle}
+          desktopActions={
+            <Button
+              variant="outlineLight"
+              size="sm"
+              onClick={() => navigate("/")}
+            >
+              <ArrowLeft className="size-4" />
+              {t.common.home}
+            </Button>
+          }
+          mobileActions={(closeMenu) => (
+            <Button
+              variant="outlineLight"
+              className="w-full justify-start"
+              onClick={() => {
+                closeMenu();
+                navigate("/");
+              }}
+            >
+              <ArrowLeft className="size-4" />
+              {t.common.backToHome}
+            </Button>
+          )}
+        />
 
         {/* Centered Login Card */}
         <div className="flex flex-1 items-center justify-center p-4 sm:p-6">
@@ -221,29 +215,13 @@ export const AdminDashboardScreen: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F1F5F9] text-[#0F172A]">
-      <header className="sticky top-0 z-40 border-b border-[#F59E0B]/30 bg-gradient-to-r from-[#091C34] to-[#163B6B] text-white shadow-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-          <div className="flex items-center gap-3">
-            <div className="size-10 shrink-0 overflow-hidden rounded-lg border border-[#FBBF24] bg-white">
-              <img
-                src={settings.logoUrl || SHOP_IMAGES.logo}
-                alt={displayShopName}
-                className="size-full object-cover"
-              />
-            </div>
-            <div>
-              <h1 className="flex items-center gap-1.5 text-lg font-extrabold text-[#FBBF24]">
-                <ShieldCheck className="size-5" />
-                {displayShopName} — {t.admin.panelTitle}
-              </h1>
-              <p className="text-xs text-[#CBD5E1]">
-                {t.admin.loggedInAs}: {user.email}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <LanguageToggle />
+      {/* Admin Header with Mobile Hamburger */}
+      <ShopNavbar
+        logoUrl={settings.logoUrl || SHOP_IMAGES.logo}
+        title={`${displayShopName} — ${t.admin.panelTitle}`}
+        subtitle={`${t.admin.loggedInAs}: ${user.email}`}
+        desktopActions={
+          <>
             <Button
               variant="outlineLight"
               size="sm"
@@ -260,9 +238,35 @@ export const AdminDashboardScreen: React.FC = () => {
               <LogOut className="size-4" />
               {t.admin.logout}
             </Button>
-          </div>
-        </div>
-      </header>
+          </>
+        }
+        mobileActions={(closeMenu) => (
+          <>
+            <Button
+              variant="outlineLight"
+              className="w-full justify-start"
+              onClick={() => {
+                closeMenu();
+                navigate("/");
+              }}
+            >
+              <ArrowLeft className="size-4" />
+              {t.common.backToHome}
+            </Button>
+            <Button
+              variant="destructive"
+              className="w-full justify-start"
+              onClick={() => {
+                closeMenu();
+                logoutOwner();
+              }}
+            >
+              <LogOut className="size-4" />
+              {t.admin.logout}
+            </Button>
+          </>
+        )}
+      />
 
       <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">
         <div className="flex flex-wrap gap-2 rounded-2xl border border-[#CBD5E1] bg-white p-2.5 shadow-sm">

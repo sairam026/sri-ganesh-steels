@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
-import { LanguageToggle } from "@/shared/components/widgets/LanguageToggle";
+import { ShopNavbar } from "@/shared/components/layout/ShopNavbar";
 import { useLanguage } from "@/core/context/LanguageContext";
 import { fetchSiteSettings } from "@/core/services/shopService";
 import {
@@ -65,34 +65,13 @@ export const LandingPageScreen: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F1F5F9] text-[#0F172A]">
-      {/* Sticky Steel-Navy Header */}
-      <header className="sticky top-0 z-40 border-b border-[#F59E0B]/30 bg-gradient-to-r from-[#091C34] via-[#0F294A] to-[#163B6B] text-white shadow-lg">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div className="size-12 shrink-0 overflow-hidden rounded-xl border-2 border-[#FBBF24] bg-white shadow-md sm:size-13">
-              <img
-                src={activeLogo}
-                alt={displayShopName}
-                className="size-full object-cover"
-              />
-            </div>
-            <div>
-              <h1 className="text-base font-extrabold text-[#FBBF24] sm:text-xl">
-                {displayShopName}
-              </h1>
-              <p className="flex items-center gap-1.5 text-xs text-[#CBD5E1]">
-                <span>
-                  {t.common.proprietor}: {displayProprietor}
-                </span>
-                <span>•</span>
-                <Phone className="size-3 text-[#FBBF24]" />
-                <span>{settings.phone}</span>
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <LanguageToggle />
+      {/* Sticky Steel-Navy Header with Mobile Hamburger */}
+      <ShopNavbar
+        logoUrl={activeLogo}
+        title={displayShopName}
+        subtitle={`${t.common.proprietor}: ${displayProprietor} • ${settings.phone}`}
+        desktopActions={
+          <>
             <Button
               variant="gold"
               size="sm"
@@ -109,9 +88,35 @@ export const LandingPageScreen: React.FC = () => {
               <LogIn className="size-4" />
               {t.landing.adminLoginBtn}
             </Button>
-          </div>
-        </div>
-      </header>
+          </>
+        }
+        mobileActions={(closeMenu) => (
+          <>
+            <Button
+              variant="gold"
+              className="w-full justify-start"
+              onClick={() => {
+                closeMenu();
+                navigate("/customer");
+              }}
+            >
+              <ShoppingBag className="size-4" />
+              {t.landing.customerPortalBtn}
+            </Button>
+            <Button
+              variant="outlineLight"
+              className="w-full justify-start"
+              onClick={() => {
+                closeMenu();
+                navigate("/admin");
+              }}
+            >
+              <LogIn className="size-4" />
+              {t.landing.adminLoginBtn}
+            </Button>
+          </>
+        )}
+      />
 
       <main className="mx-auto max-w-6xl space-y-7 px-4 py-6 sm:py-8">
         {/* Hero Business Card + Two Action Buttons */}
@@ -135,24 +140,25 @@ export const LandingPageScreen: React.FC = () => {
               </p>
 
               {/* Primary Two Navigation Buttons */}
-              <div className="mt-6 flex flex-wrap gap-3">
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Button
                   variant="gold"
                   size="xl"
                   onClick={() => navigate("/customer")}
-                  className="shadow-lg shadow-amber-500/25"
+                  className="h-auto min-h-12 w-full whitespace-normal px-4 py-3 text-center text-sm shadow-lg shadow-amber-500/25 sm:w-auto sm:px-8 sm:text-base"
                 >
-                  <ShoppingBag className="size-5" />
-                  {t.landing.openCustomerBtn}
-                  <ArrowRight className="size-4" />
+                  <ShoppingBag className="size-5 shrink-0" />
+                  <span>{t.landing.openCustomerBtn}</span>
+                  <ArrowRight className="size-4 shrink-0" />
                 </Button>
                 <Button
                   variant="outlineLight"
                   size="xl"
                   onClick={() => navigate("/admin")}
+                  className="h-auto min-h-12 w-full whitespace-normal px-4 py-3 text-center text-sm sm:w-auto sm:px-8 sm:text-base"
                 >
-                  <LogIn className="size-5" />
-                  {t.landing.openAdminBtn}
+                  <LogIn className="size-5 shrink-0" />
+                  <span>{t.landing.openAdminBtn}</span>
                 </Button>
               </div>
             </div>

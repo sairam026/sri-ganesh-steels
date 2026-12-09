@@ -22,7 +22,7 @@ import { Badge } from "@/shared/components/ui/badge";
 import { FormInput } from "@/shared/components/widgets/inputs/FormInput";
 import { PrimaryModal } from "@/shared/components/widgets/Modal/PrimaryModal";
 import { AppLoader } from "@/shared/components/loader/AppLoader";
-import { LanguageToggle } from "@/shared/components/widgets/LanguageToggle";
+import { ShopNavbar } from "@/shared/components/layout/ShopNavbar";
 import {
   PaginationBar,
   paginateItems,
@@ -220,46 +220,51 @@ export const CustomerPortalScreen: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F1F5F9] text-[#0F172A]">
-      {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-[#F59E0B]/30 bg-gradient-to-r from-[#091C34] to-[#163B6B] text-white shadow-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-          <div className="flex items-center gap-3">
+      {/* Sticky Header with Mobile Hamburger */}
+      <ShopNavbar
+        logoUrl={settings.logoUrl || SHOP_IMAGES.logo}
+        title={`${displayShopName} — ${t.customer.portalTitle}`}
+        subtitle={t.customer.portalSubtitle}
+        leadingAction={
+          <Button
+            variant="outlineLight"
+            size="sm"
+            onClick={() => navigate("/")}
+          >
+            <ArrowLeft className="size-4" />
+            <span className="hidden sm:inline">{t.common.home}</span>
+          </Button>
+        }
+        desktopActions={
+          <a href={`tel:${settings.phone}`}>
+            <Button variant="gold" size="sm">
+              <Phone className="size-4" />
+              {settings.phone}
+            </Button>
+          </a>
+        }
+        mobileActions={(closeMenu) => (
+          <>
             <Button
               variant="outlineLight"
-              size="sm"
-              onClick={() => navigate("/")}
+              className="w-full justify-start"
+              onClick={() => {
+                closeMenu();
+                navigate("/");
+              }}
             >
               <ArrowLeft className="size-4" />
-              {t.common.home}
+              {t.common.backToHome}
             </Button>
-            <div className="size-10 shrink-0 overflow-hidden rounded-lg border border-[#FBBF24] bg-white">
-              <img
-                src={settings.logoUrl || SHOP_IMAGES.logo}
-                alt={displayShopName}
-                className="size-full object-cover"
-              />
-            </div>
-            <div>
-              <h1 className="text-base font-extrabold text-[#FBBF24] sm:text-lg">
-                {displayShopName} — {t.customer.portalTitle}
-              </h1>
-              <p className="text-xs text-[#CBD5E1]">
-                {t.customer.portalSubtitle}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <LanguageToggle />
-            <a href={`tel:${settings.phone}`}>
-              <Button variant="gold" size="sm">
+            <a href={`tel:${settings.phone}`} onClick={closeMenu}>
+              <Button variant="gold" className="w-full justify-start">
                 <Phone className="size-4" />
-                {settings.phone}
+                {t.landing.callNow}: {settings.phone}
               </Button>
             </a>
-          </div>
-        </div>
-      </header>
+          </>
+        )}
+      />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
         {/* SECTION 1: LOYALTY POINTS / PAINTER 8% COMMISSION LOOKUP */}
