@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+:root {
+  /* Steel, Cement & Paints Shop Palette */
+  --steel-navy: #0f294a;
+  --steel-navy-light: #163b6b;
+  --steel-navy-dark: #091c34;
+
+  --amber-gold: #f59e0b;
+  --amber-gold-dark: #d97706;
+  --amber-gold-light: #fbbf24;
+  --amber-tint: #fffbeb;
+
+  --cement-bg: #f1f5f9;
+  --cement-card: #ffffff;
+  --cement-subtle: #f8fafc;
+  --cement-border: #cbd5e1;
+  --cement-border-light: #e2e8f0;
+
+  --text-primary: #0f172a;
+  --text-muted: #64748b;
+
+  --paint-blue: #2563eb;
+  --paint-rose: #db2777;
+  --success: #10b981;
+  --success-dark: #047857;
+  --danger: #ef4444;
+  --danger-dark: #b91c1c;
+}
+
+body {
+  font-family: "Noto Sans Telugu", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  background-color: var(--cement-bg);
+  color: var(--text-primary);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marqueeScroll 24s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+:root {
+  /* Steel, Cement & Paints Shop Palette */
+  --steel-navy: #0f294a;
+  --steel-navy-light: #163b6b;
+  --steel-navy-dark: #091c34;
+
+  --amber-gold: #f59e0b;
+  --amber-gold-dark: #d97706;
+  --amber-gold-light: #fbbf24;
+  --amber-tint: #fffbeb;
+
+  --cement-bg: #f1f5f9;
+  --cement-card: #ffffff;
+  --cement-subtle: #f8fafc;
+  --cement-border: #cbd5e1;
+  --cement-border-light: #e2e8f0;
+
+  --text-primary: #0f172a;
+  --text-muted: #64748b;
+
+  --paint-blue: #2563eb;
+  --paint-rose: #db2777;
+  --success: #10b981;
+  --success-dark: #047857;
+  --danger: #ef4444;
+  --danger-dark: #b91c1c;
+}
+
+body {
+  font-family: "Noto Sans Telugu", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  background-color: var(--cement-bg);
+  color: var(--text-primary);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marqueeScroll 24s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}

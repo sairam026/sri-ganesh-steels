@@ -1,0 +1,25 @@
+{
+  "rules": {
+    "siteSettings": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "products": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "bookings": {
+      ".read": "auth != null",
+      "$bookingId": {
+        ".write": "auth != null || (!data.exists() && newData.child('customerName').isString() && newData.child('customerPhone').isString() && newData.child('quantity').isNumber() && newData.child('quantity').val() > 0 && newData.child('status').val() === 'pending')"
+      }
+    },
+    "members": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$phone": {
+        ".read": "$phone.matches(/^[0-9]{10}$/) || auth != null"
+      }
+    }
+  }
+}
