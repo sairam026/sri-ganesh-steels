@@ -1,13 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   CheckCircle2,
   Package,
-  Search,
   ShoppingCart,
   Award,
-  AlertCircle,
   Phone,
   MapPin,
   Hammer,
@@ -16,10 +14,15 @@ import {
   Receipt,
   IndianRupee,
   XCircle,
+  LogIn,
+  LogOut,
+  UserPlus,
+  Lock,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { FormInput } from "@/shared/components/widgets/inputs/FormInput";
+import { FormDropDown } from "@/shared/components/widgets/dropdown/FormDropDown";
 import { PrimaryModal } from "@/shared/components/widgets/Modal/PrimaryModal";
 import { AppLoader } from "@/shared/components/loader/AppLoader";
 import { ShopNavbar } from "@/shared/components/layout/ShopNavbar";
@@ -27,7 +30,6 @@ import {
   PaginationBar,
   paginateItems,
 } from "@/shared/components/ui/pagination";
-import { useLanguage } from "@/core/context/LanguageContext";
 import {
   Table,
   TableBody,
@@ -36,8 +38,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/components/ui/table";
+import { useAuth } from "@/core/context/AuthContext";
+import { useLanguage } from "@/core/context/LanguageContext";
 import {
   createBooking,
+  ensureCustomerMemberProfile,
   fetchMemberByPhone,
   fetchProducts,
   fetchSiteSettings,
@@ -46,9 +51,9 @@ import {
   BAGS_FOR_REWARD,
   DEFAULT_SITE_SETTINGS,
   getMemberLevel,
-  POINTS_GOAL,
   STAMPS_FOR_REWARD,
   type Member,
+  type MemberRole,
   type Product,
   type ProductCategory,
   type PurchaseTransaction,
@@ -61,6 +66,14 @@ import { appToast } from "@/shared/utils/helpers/appToast";
 export const CustomerPortalScreen: React.FC = () => {
   const navigate = useNavigate();
   const { t, lang } = useLanguage();
+  const {
+    customerPhone,
+    loading: authLoading,
+    loginCustomer,
+    registerCustomer,
+    logout,
+  } = useAuth();
+
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
@@ -69,6 +82,21 @@ export const CustomerPortalScreen: React.FC = () => {
   >("all");
   const [productsPage, setProductsPage] = useState(1);
   const [historyPage, setHistoryPage] = useState(1);
+
+  // Customer Auth Form State (Option 2: Mobile + 6-digit PIN)
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [authPhone, setAuthPhone] = useState("");
+  const [authPin, setAuthPin] = useState("");
+  const [regName, setRegName] = useState("");
+  const [regVillage, setRegVillage] = useState("");
+  const [regRole, setRegRole] = useState<MemberRole>("customer");
+  const [authBusy, setAuthBusy] = useState(false);
+
+  // Logged-in Customer Account State
+  const [loadingMember, setLoadingMember] = useState(false);
+  const [member, setMember] = useState<Member | null>(null);
+  const [transactions, setTransactions] = useState<PurchaseTransaction[]>([]);
+  const [redemptions, setRedemptions] = useState<RewardRedemption[]>([]);
 
   // Booking Modal State
   const [bookingProduct, setBookingProduct] = useState<Product | null>(null);
@@ -80,14 +108,6 @@ export const CustomerPortalScreen: React.FC = () => {
   const [submittingBooking, setSubmittingBooking] = useState(false);
   const [confirmedBillId, setConfirmedBillId] = useState<string | null>(null);
 
-  // Loyalty Lookup State
-  const [lookupPhone, setLookupPhone] = useState("");
-  const [searchingMember, setSearchingMember] = useState(false);
-  const [lookupDone, setLookupDone] = useState(false);
-  const [member, setMember] = useState<Member | null>(null);
-  const [transactions, setTransactions] = useState<PurchaseTransaction[]>([]);
-  const [redemptions, setRedemptions] = useState<RewardRedemption[]>([]);
-
   useEffect(() => {
     fetchSiteSettings().then(setSettings).catch(() => {});
     fetchProducts()
@@ -95,6 +115,94 @@ export const CustomerPortalScreen: React.FC = () => {
       .catch(() => appToast.error("Failed to load products"))
       .finally(() => setLoadingProducts(false));
   }, []);
+
+  const loadCustomerAccount = useCallback(async (phone: string) => {
+    setLoadingMember(true);
+    try {
+      const res = await fetchMemberByPhone(phone);
+      setMember(res.member);
+      setTransactions(res.transactions);
+      setRedemptions(res.redemptions);
+      setHistoryPage(1);
+    } catch {
+      appToast.error("Error loading your account");
+    } finally {
+      setLoadingMember(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (customerPhone) {
+      loadCustomerAccount(customerPhone);
+    } else {
+      setMember(null);
+      setTransactions([]);
+      setRedemptions([]);
+    }
+  }, [customerPhone, loadCustomerAccount]);
+
+  const handleCustomerAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanPhone = authPhone.replace(/\D/g, "");
+    if (cleanPhone.length !== 10) {
+      appToast.error(
+        lang === "en"
+          ? "Please enter a valid 10-digit mobile number"
+          : "దయచేసి 10 అంకెల ఫోన్ నంబర్ ఎంటర్ చేయండి",
+      );
+      return;
+    }
+    if (authPin.length < 6) {
+      appToast.error(
+        lang === "en"
+          ? "PIN / Password must be at least 6 characters"
+          : "PIN / పాస్‌వర్డ్ కనీసం 6 అక్షరాలు ఉండాలి",
+      );
+      return;
+    }
+
+    setAuthBusy(true);
+    try {
+      if (authMode === "login") {
+        await loginCustomer(cleanPhone, authPin);
+        appToast.success(
+          lang === "en" ? "Welcome back!" : "లాగిన్ విజయవంతమైంది!",
+        );
+      } else {
+        if (!regName.trim()) {
+          appToast.error(
+            lang === "en"
+              ? "Please enter your name"
+              : "దయచేసి మీ పేరు ఎంటర్ చేయండి",
+          );
+          setAuthBusy(false);
+          return;
+        }
+        await registerCustomer(cleanPhone, authPin);
+        await ensureCustomerMemberProfile({
+          phone: cleanPhone,
+          name: regName.trim(),
+          village: regVillage.trim() || "Chandur",
+          role: regRole,
+        });
+        await loadCustomerAccount(cleanPhone);
+        appToast.success(
+          lang === "en"
+            ? "Account created & logged in!"
+            : "ఖాతా తెరవబడింది & లాగిన్ అయ్యారు!",
+        );
+      }
+      setAuthPin("");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Authentication failed";
+      appToast.error(
+        authMode === "login" ? "Invalid mobile number or PIN" : "Registration failed",
+        msg,
+      );
+    } finally {
+      setAuthBusy(false);
+    }
+  };
 
   const displayShopName =
     lang === "en" && settings.shopName === DEFAULT_SITE_SETTINGS.shopName
@@ -105,6 +213,19 @@ export const CustomerPortalScreen: React.FC = () => {
     selectedCategory === "all"
       ? products
       : products.filter((p) => p.category === selectedCategory);
+
+  const openBookingModal = (product: Product) => {
+    if (!customerPhone) {
+      appToast.info(t.customer.loginRequiredToast);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    setBookingProduct(product);
+    setBookQty("1");
+    setCustName(member?.name ?? "");
+    setCustPhone(member?.phone ?? customerPhone);
+    setCustVillage(member?.village ?? "");
+  };
 
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,6 +256,14 @@ export const CustomerPortalScreen: React.FC = () => {
       );
       return;
     }
+    if (qty > bookingProduct.stock) {
+      appToast.error(
+        lang === "en"
+          ? `Only ${bookingProduct.stock} ${bookingProduct.unit} available in store`
+          : `స్టోర్‌లో ${bookingProduct.stock} ${bookingProduct.unit} మాత్రమే అందుబాటులో ఉన్నాయి`,
+      );
+      return;
+    }
 
     setSubmittingBooking(true);
     try {
@@ -154,43 +283,12 @@ export const CustomerPortalScreen: React.FC = () => {
       );
       setBookingProduct(null);
       setConfirmedBillId(res.billId);
-      setCustName("");
-      setCustPhone("");
-      setCustVillage("");
       setBookQty("1");
       setBookNote("");
     } catch {
       appToast.error("Failed to submit booking. Please try again.");
     } finally {
       setSubmittingBooking(false);
-    }
-  };
-
-  const handleLookup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanPhone = lookupPhone.replace(/\D/g, "");
-    if (cleanPhone.length !== 10) {
-      appToast.error(
-        lang === "en"
-          ? "Please enter a 10-digit mobile number"
-          : "దయచేసి 10 అంకెల ఫోన్ నంబర్ ఎంటర్ చేయండి",
-      );
-      return;
-    }
-
-    setSearchingMember(true);
-    setLookupDone(false);
-    try {
-      const res = await fetchMemberByPhone(cleanPhone);
-      setMember(res.member);
-      setTransactions(res.transactions);
-      setRedemptions(res.redemptions);
-      setHistoryPage(1);
-      setLookupDone(true);
-    } catch {
-      appToast.error("Error fetching member details");
-    } finally {
-      setSearchingMember(false);
     }
   };
 
@@ -236,12 +334,24 @@ export const CustomerPortalScreen: React.FC = () => {
           </Button>
         }
         desktopActions={
-          <a href={`tel:${settings.phone}`}>
-            <Button variant="gold" size="sm">
-              <Phone className="size-4" />
-              {settings.phone}
-            </Button>
-          </a>
+          <>
+            <a href={`tel:${settings.phone}`}>
+              <Button variant="gold" size="sm">
+                <Phone className="size-4" />
+                {settings.phone}
+              </Button>
+            </a>
+            {customerPhone && (
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => logout()}
+              >
+                <LogOut className="size-4" />
+                {t.customer.authLogoutBtn}
+              </Button>
+            )}
+          </>
         }
         mobileActions={(closeMenu) => (
           <>
@@ -262,62 +372,158 @@ export const CustomerPortalScreen: React.FC = () => {
                 {t.landing.callNow}: {settings.phone}
               </Button>
             </a>
+            {customerPhone && (
+              <Button
+                variant="destructive"
+                className="w-full justify-start"
+                onClick={() => {
+                  closeMenu();
+                  logout();
+                }}
+              >
+                <LogOut className="size-4" />
+                {t.customer.authLogoutBtn}
+              </Button>
+            )}
           </>
         )}
       />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-        {/* SECTION 1: LOYALTY POINTS / PAINTER 8% COMMISSION LOOKUP */}
+        {/* SECTION 1: CUSTOMER MOBILE + PIN LOGIN OR ACCOUNT DASHBOARD */}
         <section className="rounded-2xl border border-[#CBD5E1] bg-white p-5 shadow-sm">
-          <h2 className="mb-3 flex items-center gap-2 text-lg font-extrabold text-[#0F294A]">
-            <Award className="size-5 text-[#F59E0B]" />
-            {t.customer.lookupTitle}
-          </h2>
+          {authLoading || loadingMember ? (
+            <AppLoader label={t.common.loading} />
+          ) : !customerPhone ? (
+            <div className="mx-auto max-w-xl">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-base font-extrabold text-[#0F294A] sm:text-lg">
+                  <Lock className="size-5 text-[#F59E0B]" />
+                  {authMode === "login"
+                    ? t.customer.authLoginTitle
+                    : t.customer.authRegisterTitle}
+                </h2>
+              </div>
 
-          <form
-            onSubmit={handleLookup}
-            className="flex flex-col gap-3 sm:flex-row"
-          >
-            <FormInput
-              type="tel"
-              maxLength={10}
-              value={lookupPhone}
-              onChange={(e) => setLookupPhone(e.target.value.replace(/\D/g, ""))}
-              placeholder={t.customer.lookupPlaceholder}
-              leftIcon={<Search className="size-4" />}
-            />
-            <Button
-              type="submit"
-              variant="paintBlue"
-              size="lg"
-              disabled={searchingMember}
-              className="shrink-0"
-            >
-              <Search className="size-4" />
-              {searchingMember ? t.customer.searchingBtn : t.customer.lookupBtn}
-            </Button>
-          </form>
+              {/* Login / Register Mode Switch */}
+              <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl bg-[#F1F5F9] p-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={authMode === "login" ? "default" : "ghost"}
+                  onClick={() => setAuthMode("login")}
+                >
+                  <LogIn className="size-4" />
+                  {t.customer.authLoginTab}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={authMode === "register" ? "default" : "ghost"}
+                  onClick={() => setAuthMode("register")}
+                >
+                  <UserPlus className="size-4" />
+                  {t.customer.authRegisterTab}
+                </Button>
+              </div>
 
-          {lookupDone && !member && (
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] p-4 text-sm text-[#B91C1C]">
-              <AlertCircle className="mt-0.5 size-5 shrink-0" />
+              <form onSubmit={handleCustomerAuth} className="space-y-3">
+                {authMode === "register" && (
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <FormInput
+                      label={t.customer.yourName}
+                      value={regName}
+                      onChange={(e) => setRegName(e.target.value)}
+                      placeholder="e.g., Sidhu"
+                    />
+                    <FormInput
+                      label={t.customer.villageArea}
+                      value={regVillage}
+                      onChange={(e) => setRegVillage(e.target.value)}
+                      placeholder="Chandur"
+                    />
+                    <FormDropDown
+                      label={t.admin.roleLabel}
+                      value={regRole}
+                      onValueChange={(v) => setRegRole(v as MemberRole)}
+                      options={[
+                        { label: t.customer.roleCustomer, value: "customer" },
+                        { label: t.customer.roleMason, value: "mason" },
+                        { label: t.customer.rolePainter, value: "painter" },
+                      ]}
+                    />
+                  </div>
+                )}
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FormInput
+                    label={t.customer.authPhoneLabel}
+                    type="tel"
+                    maxLength={10}
+                    value={authPhone}
+                    onChange={(e) =>
+                      setAuthPhone(e.target.value.replace(/\D/g, ""))
+                    }
+                    placeholder="9848012345"
+                    leftIcon={<Phone className="size-4" />}
+                  />
+                  <FormInput
+                    label={
+                      authMode === "login"
+                        ? t.customer.authPinLabel
+                        : t.customer.authCreatePinLabel
+                    }
+                    type="password"
+                    value={authPin}
+                    onChange={(e) => setAuthPin(e.target.value)}
+                    placeholder="••••••"
+                    leftIcon={<Lock className="size-4" />}
+                  />
+                </div>
+
+                <Button
+                  type="submit"
+                  variant="gold"
+                  size="lg"
+                  className="w-full"
+                  disabled={authBusy}
+                >
+                  {authMode === "login" ? (
+                    <LogIn className="size-4" />
+                  ) : (
+                    <UserPlus className="size-4" />
+                  )}
+                  {authBusy
+                    ? t.common.loading
+                    : authMode === "login"
+                      ? t.customer.authLoginBtn
+                      : t.customer.authRegisterBtn}
+                </Button>
+              </form>
+            </div>
+          ) : !member ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4">
               <div>
-                <strong>{t.customer.notFoundTitle}</strong>
-                <p className="mt-0.5 text-xs">
+                <p className="text-sm font-bold text-[#0F294A]">
+                  {t.customer.authLoggedInBadge}: {customerPhone}
+                </p>
+                <p className="text-xs text-[#64748B]">
                   {t.customer.notFoundDesc} {settings.phone}
                 </p>
               </div>
+              <Button variant="outline" size="sm" onClick={() => logout()}>
+                <LogOut className="size-4" />
+                {t.customer.authLogoutBtn}
+              </Button>
             </div>
-          )}
-
-          {lookupDone && member && (
-            <div className="mt-5 space-y-4 rounded-2xl border-2 border-[#2563EB]/30 bg-[#F8FAFC] p-4 sm:p-5">
+          ) : (
+            <div className="space-y-4 rounded-2xl border-2 border-[#2563EB]/30 bg-[#F8FAFC] p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-lg font-extrabold text-[#0F294A]">
+                    <h2 className="text-lg font-extrabold text-[#0F294A]">
                       {member.name}
-                    </h3>
+                    </h2>
                     <Badge
                       variant={
                         member.role === "painter"
@@ -340,7 +546,9 @@ export const CustomerPortalScreen: React.FC = () => {
                           ? t.customer.roleMason
                           : t.customer.roleCustomer}
                     </Badge>
-                    <Badge variant="success">{member.status}</Badge>
+                    <Badge variant="success">
+                      {t.customer.authLoggedInBadge}
+                    </Badge>
                   </div>
                   <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
                     <span className="inline-flex items-center gap-1">
@@ -353,12 +561,18 @@ export const CustomerPortalScreen: React.FC = () => {
                   </p>
                 </div>
 
-                <Badge variant="gold" className="px-3 py-1 text-sm">
-                  <Award className="size-3.5" />
-                  {lang === "en"
-                    ? getMemberLevel(member.points).labelEn
-                    : getMemberLevel(member.points).labelTe}
-                </Badge>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="gold" className="px-3 py-1 text-sm">
+                    <Award className="size-3.5" />
+                    {lang === "en"
+                      ? getMemberLevel(member.points).labelEn
+                      : getMemberLevel(member.points).labelTe}
+                  </Badge>
+                  <Button variant="outline" size="sm" onClick={() => logout()}>
+                    <LogOut className="size-3.5" />
+                    {t.customer.authLogoutBtn}
+                  </Button>
+                </div>
               </div>
 
               {/* Key Stats */}
@@ -394,7 +608,7 @@ export const CustomerPortalScreen: React.FC = () => {
                         {t.customer.pointsLabel}
                       </span>
                       <strong className="mt-0.5 block text-lg text-[#10B981]">
-                        {member.points} / {POINTS_GOAL}
+                        {member.points}
                       </strong>
                     </div>
                   </>
@@ -471,46 +685,49 @@ export const CustomerPortalScreen: React.FC = () => {
                   </p>
                 ) : (
                   <>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t.customer.colDate}</TableHead>
-                        <TableHead>{t.customer.colItem}</TableHead>
-                        <TableHead>{t.customer.colBags}</TableHead>
-                        <TableHead>{t.customer.colAmount}</TableHead>
-                        {member.role === "painter" && (
-                          <TableHead>{t.customer.colCommission}</TableHead>
-                        )}
-                        <TableHead>{t.customer.colPoints}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {pagedTransactions.map((tx) => (
-                        <TableRow key={tx.id}>
-                          <TableCell>{tx.date}</TableCell>
-                          <TableCell>{tx.itemSummary}</TableCell>
-                          <TableCell>{tx.bags}</TableCell>
-                          <TableCell>
-                            ₹{tx.amount.toLocaleString("en-IN")}
-                          </TableCell>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>{t.customer.colDate}</TableHead>
+                          <TableHead>{t.customer.colItem}</TableHead>
+                          <TableHead>{t.customer.colBags}</TableHead>
+                          <TableHead>{t.customer.colAmount}</TableHead>
                           {member.role === "painter" && (
-                            <TableCell className="font-bold text-[#DB2777]">
-                              +₹{(tx.commissionEarned ?? 0).toLocaleString("en-IN")}
-                            </TableCell>
+                            <TableHead>{t.customer.colCommission}</TableHead>
                           )}
-                          <TableCell className="font-bold text-[#10B981]">
-                            +{tx.pointsAdded}
-                          </TableCell>
+                          <TableHead>{t.customer.colPoints}</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                  <PaginationBar
-                    page={historySafePage}
-                    totalPages={historyTotalPages}
-                    totalItems={transactions.length}
-                    onPageChange={setHistoryPage}
-                  />
+                      </TableHeader>
+                      <TableBody>
+                        {pagedTransactions.map((tx) => (
+                          <TableRow key={tx.id}>
+                            <TableCell>{tx.date}</TableCell>
+                            <TableCell>{tx.itemSummary}</TableCell>
+                            <TableCell>{tx.bags}</TableCell>
+                            <TableCell>
+                              ₹{tx.amount.toLocaleString("en-IN")}
+                            </TableCell>
+                            {member.role === "painter" && (
+                              <TableCell className="font-bold text-[#DB2777]">
+                                +₹
+                                {(tx.commissionEarned ?? 0).toLocaleString(
+                                  "en-IN",
+                                )}
+                              </TableCell>
+                            )}
+                            <TableCell className="font-bold text-[#10B981]">
+                              +{tx.pointsAdded}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                    <PaginationBar
+                      page={historySafePage}
+                      totalPages={historyTotalPages}
+                      totalItems={transactions.length}
+                      onPageChange={setHistoryPage}
+                    />
                   </>
                 )}
               </div>
@@ -587,92 +804,109 @@ export const CustomerPortalScreen: React.FC = () => {
             </div>
           ) : (
             <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {pagedProducts.map((product) => {
-                const outOfStock = product.stock <= 0;
-                return (
-                  <div
-                    key={product.id}
-                    className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 transition-all hover:-translate-y-0.5 hover:shadow-md"
-                  >
-                    <div>
-                      {product.imageUrl && (
-                        <div className="mb-3 h-36 w-full overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
-                          <img
-                            src={product.imageUrl}
-                            alt={product.name}
-                            className="size-full object-cover"
-                          />
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {pagedProducts.map((product) => {
+                  const outOfStock = product.stock <= 0;
+                  return (
+                    <div
+                      key={product.id}
+                      className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 transition-all hover:-translate-y-0.5 hover:shadow-md"
+                    >
+                      <div>
+                        {product.imageUrl && (
+                          <div className="mb-3 h-36 w-full overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
+                            <img
+                              src={product.imageUrl}
+                              alt={product.name}
+                              className="size-full object-cover"
+                            />
+                          </div>
+                        )}
+
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                          <Badge variant="outline">
+                            {t.categories[product.category]}
+                          </Badge>
+                          {outOfStock ? (
+                            <Badge variant="danger">
+                              <XCircle className="size-3" />
+                              {t.customer.noStock}
+                            </Badge>
+                          ) : (
+                            <Badge variant="success">
+                              <CheckCircle2 className="size-3" />
+                              {t.customer.inStock(product.stock)}
+                            </Badge>
+                          )}
                         </div>
-                      )}
 
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <Badge variant="outline">
-                          {t.categories[product.category]}
-                        </Badge>
-                        {outOfStock ? (
-                          <Badge variant="danger">
-                            <XCircle className="size-3" />
-                            {t.customer.noStock}
-                          </Badge>
-                        ) : (
-                          <Badge variant="success">
-                            <CheckCircle2 className="size-3" />
-                            {t.customer.inStock(product.stock)}
-                          </Badge>
-                        )}
-                      </div>
-
-                      <h3 className="text-base font-extrabold text-[#0F294A]">
-                        {product.name}
-                      </h3>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#64748B]">
-                        {product.brand && (
-                          <span>
-                            {t.customer.brandLabel}: {product.brand}
+                        <h3 className="text-base font-extrabold text-[#0F294A]">
+                          {product.name}
+                        </h3>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#64748B]">
+                          {product.brand && (
+                            <span>
+                              {t.customer.brandLabel}: {product.brand}
+                            </span>
+                          )}
+                          <span className="rounded-md bg-[#E2E8F0] px-2 py-0.5 text-[#0F294A]">
+                            Unit: {product.unit}
                           </span>
+                        </div>
+                        {product.description && (
+                          <p className="mt-1.5 text-xs text-[#475569]">
+                            {product.description}
+                          </p>
                         )}
-                        <span className="rounded-md bg-[#E2E8F0] px-2 py-0.5 text-[#0F294A]">
-                          Unit: {product.unit}
-                        </span>
                       </div>
-                      {product.description && (
-                        <p className="mt-1.5 text-xs text-[#475569]">
-                          {product.description}
-                        </p>
-                      )}
-                    </div>
 
-                    <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3">
-                      <span className="text-sm font-extrabold text-[#0F294A]">
-                        {product.price > 0
-                          ? `₹${product.price} / ${product.unit}`
-                          : t.common.wholesalePrice}
-                      </span>
+                      <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3">
+                        <span className="text-sm font-extrabold text-[#0F294A]">
+                          {product.price > 0
+                            ? `₹${product.price} / ${product.unit}`
+                            : t.common.wholesalePrice}
+                        </span>
 
-                      <Button
-                        size="sm"
-                        variant={outOfStock ? "secondary" : "gold"}
-                        disabled={outOfStock}
-                        onClick={() => {
-                          setBookingProduct(product);
-                          setBookQty("1");
-                        }}
-                      >
-                        <ShoppingCart className="size-4" />
-                        {outOfStock ? t.customer.noStock : t.customer.bookBtn}
-                      </Button>
+                        <Button
+                          size="sm"
+                          variant={
+                            outOfStock
+                              ? "secondary"
+                              : customerPhone
+                                ? "gold"
+                                : "outline"
+                          }
+                          disabled={outOfStock}
+                          onClick={() => openBookingModal(product)}
+                        >
+                          {outOfStock ? (
+                            <>
+                              <XCircle className="size-4" />
+                              {t.customer.noStock}
+                            </>
+                          ) : customerPhone ? (
+                            <>
+                              <ShoppingCart className="size-4" />
+                              {t.customer.bookBtn}
+                            </>
+                          ) : (
+                            <>
+                              <Lock className="size-4" />
+                              {t.customer.loginToBookBtn}
+                            </>
+                          )}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-            <PaginationBar
-              page={productSafePage}
-              totalPages={productTotalPages}
-              totalItems={filteredProducts.length}
-              onPageChange={setProductsPage}
-            />
+                  );
+                })}
+              </div>
+              <PaginationBar
+                page={productSafePage}
+                totalPages={productTotalPages}
+                totalItems={filteredProducts.length}
+                onPageChange={setProductsPage}
+              />
             </>
           )}
         </section>
@@ -712,6 +946,7 @@ export const CustomerPortalScreen: React.FC = () => {
               label={t.customer.requiredQty(bookingProduct?.unit ?? "Units")}
               type="number"
               min={1}
+              max={bookingProduct?.stock ?? undefined}
               value={bookQty}
               onChange={(e) => setBookQty(e.target.value)}
             />

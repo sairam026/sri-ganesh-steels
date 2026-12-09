@@ -2,23 +2,24 @@
   "rules": {
     "siteSettings": {
       ".read": true,
-      ".write": "auth != null"
+      ".write": "auth != null && !auth.token.email.endsWith('@customer.sriganesh.local')"
     },
     "products": {
       ".read": true,
-      ".write": "auth != null"
+      ".write": "auth != null && !auth.token.email.endsWith('@customer.sriganesh.local')"
     },
     "bookings": {
-      ".read": "auth != null",
+      ".read": "auth != null && !auth.token.email.endsWith('@customer.sriganesh.local')",
       "$bookingId": {
-        ".write": "auth != null || (!data.exists() && newData.child('customerName').isString() && newData.child('customerPhone').isString() && newData.child('quantity').isNumber() && newData.child('quantity').val() > 0 && newData.child('status').val() === 'pending')"
+        ".write": "(auth != null && !auth.token.email.endsWith('@customer.sriganesh.local')) || (auth != null && !data.exists() && newData.child('customerName').isString() && newData.child('customerPhone').isString() && newData.child('quantity').isNumber() && newData.child('quantity').val() > 0 && newData.child('status').val() === 'pending')"
       }
     },
     "members": {
-      ".read": "auth != null",
-      ".write": "auth != null",
+      ".read": "auth != null && !auth.token.email.endsWith('@customer.sriganesh.local')",
+      ".write": "auth != null && !auth.token.email.endsWith('@customer.sriganesh.local')",
       "$phone": {
-        ".read": "$phone.matches(/^[0-9]{10}$/) || auth != null"
+        ".read": "(auth != null && auth.token.email === $phone + '@customer.sriganesh.local') || (auth != null && !auth.token.email.endsWith('@customer.sriganesh.local'))",
+        ".write": "(auth != null && !auth.token.email.endsWith('@customer.sriganesh.local')) || (auth != null && auth.token.email === $phone + '@customer.sriganesh.local' && !data.exists() && newData.child('phone').val() === $phone && newData.child('totalBags').val() === 0 && newData.child('totalAmount').val() === 0 && newData.child('totalCommission').val() === 0 && newData.child('points').val() === 0)"
       }
     }
   }

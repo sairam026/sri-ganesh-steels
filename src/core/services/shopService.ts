@@ -110,6 +110,36 @@ export async function updateBookingStatus(
   await update(ref(rtdb, `bookings/${id}`), { status });
 }
 
+export async function confirmBookingAndReduceStock(
+  booking: Booking,
+): Promise<void> {
+  if (booking.status === "confirmed") return;
+
+  const productRef = ref(rtdb, `products/${booking.productId}`);
+  const productSnap = await get(productRef);
+
+  if (productSnap.exists()) {
+    const prod = productSnap.val() as Omit<Product, "id">;
+    if ((prod.stock ?? 0) < booking.quantity) {
+      throw new Error(
+        `Insufficient stock: only ${prod.stock ?? 0} ${prod.unit ?? booking.unit} available in store.`,
+      );
+    }
+
+    await runTransaction(productRef, (current) => {
+      if (!current) return current;
+      const prev = current as Omit<Product, "id">;
+      return {
+        ...prev,
+        stock: Math.max(0, (prev.stock ?? 0) - booking.quantity),
+        updatedAt: Date.now(),
+      };
+    });
+  }
+
+  await update(ref(rtdb, `bookings/${booking.id}`), { status: "confirmed" });
+}
+
 export async function deleteBooking(id: string): Promise<void> {
   await remove(ref(rtdb, `bookings/${id}`));
 }
@@ -180,6 +210,64 @@ export async function fetchAllMembers(): Promise<Member[]> {
       normalizeMember(member),
     )
     .sort((a, b) => Number(b.updatedAt ?? 0) - Number(a.updatedAt ?? 0));
+}
+
+export async function ensureCustomerMemberProfile(params: {
+  phone: string;
+  name: string;
+  village: string;
+  role: MemberRole;
+}): Promise<void> {
+  const cleanPhone = params.phone.replace(/\D/g, "");
+  const memberRef = ref(rtdb, `members/${cleanPhone}`);
+  const snap = await get(memberRef);
+  if (snap.exists()) return;
+
+  await set(memberRef, {
+    phone: cleanPhone,
+    name: params.name.trim() || "Customer",
+    village: params.village.trim() || "Chandur",
+    role: params.role,
+    totalBags: 0,
+    cycleBags: 0,
+    rewardsGivenCount: 0,
+    totalAmount: 0,
+    totalCommission: 0,
+    commissionPaid: 0,
+    points: 0,
+    stamps: 0,
+    status: "Active",
+    updatedAt: Date.now(),
+  });
+}
+
+export interface MemberTransactionRow extends PurchaseTransaction {
+  memberPhone: string;
+  memberName: string;
+  memberRole: MemberRole;
+}
+
+export async function fetchAllTransactions(): Promise<MemberTransactionRow[]> {
+  const snap = await get(ref(rtdb, "members"));
+  if (!snap.exists()) return [];
+  const raw = snap.val() as Record<string, StoredMemberNode>;
+  const rows: MemberTransactionRow[] = [];
+
+  for (const node of Object.values(raw)) {
+    if (!node.transactions) continue;
+    for (const [id, tx] of Object.entries(node.transactions)) {
+      rows.push({
+        ...tx,
+        id,
+        commissionEarned: tx.commissionEarned ?? 0,
+        memberPhone: node.phone,
+        memberName: node.name,
+        memberRole: node.role,
+      });
+    }
+  }
+
+  return rows.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export async function recordCustomerPurchase(params: {

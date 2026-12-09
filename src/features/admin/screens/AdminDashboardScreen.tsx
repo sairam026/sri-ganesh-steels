@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
+  BarChart3,
   ClipboardList,
   LogIn,
   LogOut,
@@ -18,9 +19,11 @@ import { AppLoader } from "@/shared/components/loader/AppLoader";
 import { ShopNavbar } from "@/shared/components/layout/ShopNavbar";
 import {
   fetchAllMembers,
+  fetchAllTransactions,
   fetchBookings,
   fetchProducts,
   fetchSiteSettings,
+  type MemberTransactionRow,
 } from "@/core/services/shopService";
 import {
   DEFAULT_SITE_SETTINGS,
@@ -32,15 +35,22 @@ import {
 import { BookingsTab } from "@/features/admin/components/BookingsTab";
 import { ProductsTab } from "@/features/admin/components/ProductsTab";
 import { CustomersTab } from "@/features/admin/components/CustomersTab";
+import { ReportsTab } from "@/features/admin/components/ReportsTab";
 import { ShopSettingsTab } from "@/features/admin/components/ShopSettingsTab";
 import { SHOP_IMAGES } from "@/shared/utils/constants/images";
 import { appToast } from "@/shared/utils/helpers/appToast";
 
-type AdminTab = "bookings" | "products" | "customers" | "settings";
+type AdminTab = "bookings" | "products" | "customers" | "reports" | "settings";
 
 export const AdminDashboardScreen: React.FC = () => {
   const navigate = useNavigate();
-  const { user, loading: authLoading, loginOwner, logoutOwner } = useAuth();
+  const {
+    user,
+    isOwner,
+    loading: authLoading,
+    loginOwner,
+    logoutOwner,
+  } = useAuth();
   const { t, lang } = useLanguage();
 
   const [email, setEmail] = useState("");
@@ -52,20 +62,23 @@ export const AdminDashboardScreen: React.FC = () => {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
+  const [transactions, setTransactions] = useState<MemberTransactionRow[]>([]);
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
 
   const loadAllData = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [b, p, m, s] = await Promise.all([
+      const [b, p, m, tx, s] = await Promise.all([
         fetchBookings(),
         fetchProducts(),
         fetchAllMembers(),
+        fetchAllTransactions(),
         fetchSiteSettings(),
       ]);
       setBookings(b);
       setProducts(p);
       setMembers(m);
+      setTransactions(tx);
       setSettings(s);
     } catch {
       appToast.error("Failed to load data (check database rules)");
@@ -75,10 +88,10 @@ export const AdminDashboardScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (user) {
+    if (isOwner) {
       loadAllData();
     }
-  }, [user, loadAllData]);
+  }, [isOwner, loadAllData]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,7 +128,7 @@ export const AdminDashboardScreen: React.FC = () => {
     );
   }
 
-  if (!user) {
+  if (!isOwner) {
     const loginShopName =
       lang === "en" && settings.shopName === DEFAULT_SITE_SETTINGS.shopName
         ? "Sri Ganesh Steels & Cement"
@@ -219,7 +232,7 @@ export const AdminDashboardScreen: React.FC = () => {
       <ShopNavbar
         logoUrl={settings.logoUrl || SHOP_IMAGES.logo}
         title={`${displayShopName} — ${t.admin.panelTitle}`}
-        subtitle={`${t.admin.loggedInAs}: ${user.email}`}
+        subtitle={`${t.admin.loggedInAs}: ${user?.email ?? ""}`}
         desktopActions={
           <>
             <Button
@@ -295,6 +308,13 @@ export const AdminDashboardScreen: React.FC = () => {
             {t.admin.tabCustomers} ({members.length})
           </Button>
           <Button
+            variant={activeTab === "reports" ? "default" : "ghost"}
+            onClick={() => setActiveTab("reports")}
+          >
+            <BarChart3 className="size-4" />
+            {t.admin.tabReports}
+          </Button>
+          <Button
             variant={activeTab === "settings" ? "default" : "ghost"}
             onClick={() => setActiveTab("settings")}
           >
@@ -319,6 +339,9 @@ export const AdminDashboardScreen: React.FC = () => {
                 settings={settings}
                 onRefresh={loadAllData}
               />
+            )}
+            {activeTab === "reports" && (
+              <ReportsTab transactions={transactions} />
             )}
             {activeTab === "settings" && (
               <ShopSettingsTab settings={settings} onUpdated={setSettings} />

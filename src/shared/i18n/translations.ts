@@ -98,6 +98,19 @@ export interface TranslationStrings {
     bookingSuccessTitle: string;
     bookingSuccessDesc: string;
     billIdLabel: string;
+    authLoginTab: string;
+    authRegisterTab: string;
+    authLoginTitle: string;
+    authRegisterTitle: string;
+    authPhoneLabel: string;
+    authPinLabel: string;
+    authCreatePinLabel: string;
+    authLoginBtn: string;
+    authRegisterBtn: string;
+    authLogoutBtn: string;
+    authLoggedInBadge: string;
+    loginToBookBtn: string;
+    loginRequiredToast: string;
   };
   admin: {
     loginTitle: string;
@@ -111,7 +124,17 @@ export interface TranslationStrings {
     tabBookings: string;
     tabProducts: string;
     tabCustomers: string;
+    tabReports: string;
     tabSettings: string;
+    reportsTitle: string;
+    periodToday: string;
+    period7Days: string;
+    period30Days: string;
+    totalSales: string;
+    totalBagsSold: string;
+    totalBills: string;
+    totalCommAccrued: string;
+    noSalesInPeriod: string;
     noBookings: string;
     pendingCall: string;
     confirmed: string;
@@ -305,6 +328,19 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       bookingSuccessDesc:
         "Our shop owner will call you shortly to confirm your needs and order.",
       billIdLabel: "Bill ID",
+      authLoginTab: "Customer Login",
+      authRegisterTab: "New Account",
+      authLoginTitle: "Login with Mobile Number & PIN to view your Rewards & History",
+      authRegisterTitle: "Create your Mobile Number & 6-Digit PIN Account",
+      authPhoneLabel: "Mobile Number (10 digits) *",
+      authPinLabel: "6-Digit PIN / Password *",
+      authCreatePinLabel: "Create 6-Digit PIN / Password *",
+      authLoginBtn: "Login to My Account",
+      authRegisterBtn: "Create Account & Login",
+      authLogoutBtn: "Logout",
+      authLoggedInBadge: "Logged In",
+      loginToBookBtn: "Login to Book",
+      loginRequiredToast: "Please login or create an account first to book products.",
     },
     admin: {
       loginTitle: "Owner Admin Login",
@@ -318,7 +354,17 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       tabBookings: "Bookings",
       tabProducts: "Products & Stock",
       tabCustomers: "Masons, Painters & Customers",
+      tabReports: "Sales Reports",
       tabSettings: "Shop Details & Gallery",
+      reportsTitle: "Sales & Commission Reports",
+      periodToday: "Today",
+      period7Days: "Last 7 Days",
+      period30Days: "Last 30 Days",
+      totalSales: "Total Sales",
+      totalBagsSold: "Cement Bags Sold",
+      totalBills: "Total Bills",
+      totalCommAccrued: "8% Painter Comm.",
+      noSalesInPeriod: "No sales recorded in this period.",
       noBookings: "No customer bookings received yet.",
       pendingCall: "Pending Call",
       confirmed: "Confirmed",
@@ -513,6 +559,19 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       bookingSuccessDesc:
         "మా షాప్ ఓనర్ మీకు కాల్ చేసి ఆర్డర్ కన్ఫర్మ్ చేస్తారు.",
       billIdLabel: "బిల్ ID",
+      authLoginTab: "కస్టమర్ లాగిన్",
+      authRegisterTab: "కొత్త ఖాతా",
+      authLoginTitle: "మీ రివార్డ్స్ & కొనుగోలు చరిత్ర చూడటానికి మొబైల్ నంబర్ & PIN తో లాగిన్ అవ్వండి",
+      authRegisterTitle: "మొబైల్ నంబర్ & 6-అంకెల PIN తో కొత్త ఖాతా తెరవండి",
+      authPhoneLabel: "ఫోన్ నంబర్ (10 అంకెలు) *",
+      authPinLabel: "6-అంకెల PIN / పాస్‌వర్డ్ *",
+      authCreatePinLabel: "6-అంకెల PIN / పాస్‌వర్డ్ సెట్ చేయండి *",
+      authLoginBtn: "లాగిన్ చేయండి",
+      authRegisterBtn: "ఖాతా తెరవండి & లాగిన్",
+      authLogoutBtn: "లాగౌట్",
+      authLoggedInBadge: "లాగిన్ అయ్యారు",
+      loginToBookBtn: "బుక్ చేయడానికి లాగిన్ అవ్వండి",
+      loginRequiredToast: "ప్రొడక్ట్స్ బుక్ చేయడానికి ముందుగా లాగిన్ అవ్వండి లేదా కొత్త ఖాతా తెరవండి.",
     },
     admin: {
       loginTitle: "ఓనర్ అడ్మిన్ లాగిన్",
@@ -526,7 +585,17 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       tabBookings: "బుకింగ్స్",
       tabProducts: "ప్రొడక్ట్స్ & స్టాక్",
       tabCustomers: "మేస్త్రీలు, పెయింటర్స్ & కస్టమర్లు",
+      tabReports: "సేల్స్ రిపోర్ట్స్",
       tabSettings: "షాప్ వివరాలు & గ్యాలరీ",
+      reportsTitle: "సేల్స్ & కమిషన్ రిపోర్ట్స్",
+      periodToday: "ఈరోజు",
+      period7Days: "గత 7 రోజులు",
+      period30Days: "గత 30 రోజులు",
+      totalSales: "మొత్తం అమ్మకాలు",
+      totalBagsSold: "అమ్మిన సిమెంట్ బస్తాలు",
+      totalBills: "మొత్తం బిల్లులు",
+      totalCommAccrued: "8% పెయింటర్ కమిషన్",
+      noSalesInPeriod: "ఈ వ్యవధిలో అమ్మకాలు నమోదు కాలేదు.",
       noBookings: "ఇంకా కస్టమర్ బుకింగ్స్ ఏవీ రాలేదు.",
       pendingCall: "Pending Call",
       confirmed: "Confirmed",
