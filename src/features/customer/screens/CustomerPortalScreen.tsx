@@ -80,6 +80,7 @@ export const CustomerPortalScreen: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<
     "all" | ProductCategory
   >("all");
+  const [activeTab, setActiveTab] = useState<"account" | "products">("account");
   const [productsPage, setProductsPage] = useState(1);
   const [historyPage, setHistoryPage] = useState(1);
 
@@ -217,6 +218,7 @@ export const CustomerPortalScreen: React.FC = () => {
   const openBookingModal = (product: Product) => {
     if (!customerPhone) {
       appToast.info(t.customer.loginRequiredToast);
+      setActiveTab("account");
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
@@ -389,8 +391,36 @@ export const CustomerPortalScreen: React.FC = () => {
         )}
       />
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-        {/* SECTION 1: CUSTOMER MOBILE + PIN LOGIN OR ACCOUNT DASHBOARD */}
+      <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">
+        {/* 2-Tab Navigation: (Login or Profile) | (Shop Products) */}
+        <div className="flex flex-wrap gap-2 rounded-2xl border border-[#CBD5E1] bg-white p-2.5 shadow-sm">
+          <Button
+            variant={activeTab === "account" ? "default" : "ghost"}
+            onClick={() => setActiveTab("account")}
+          >
+            {customerPhone ? (
+              <>
+                <User className="size-4" />
+                {t.customer.tabMyAccount}
+              </>
+            ) : (
+              <>
+                <LogIn className="size-4" />
+                {t.customer.authLoginTab}
+              </>
+            )}
+          </Button>
+          <Button
+            variant={activeTab === "products" ? "default" : "ghost"}
+            onClick={() => setActiveTab("products")}
+          >
+            <Package className="size-4" />
+            {t.customer.tabShopProducts} ({products.length})
+          </Button>
+        </div>
+
+        {/* TAB 1: CUSTOMER LOGIN/REGISTER OR PROFILE & REWARDS */}
+        {activeTab === "account" && (
         <section className="rounded-2xl border border-[#CBD5E1] bg-white p-5 shadow-sm">
           {authLoading || loadingMember ? (
             <AppLoader label={t.common.loading} />
@@ -753,8 +783,10 @@ export const CustomerPortalScreen: React.FC = () => {
             </div>
           )}
         </section>
+        )}
 
-        {/* SECTION 2: PRODUCTS & QUANTITY BOOKING */}
+        {/* TAB 2: PRODUCTS & QUANTITY BOOKING */}
+        {activeTab === "products" && (
         <section className="rounded-2xl border border-[#CBD5E1] bg-white p-5 shadow-sm">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -910,6 +942,7 @@ export const CustomerPortalScreen: React.FC = () => {
             </>
           )}
         </section>
+        )}
       </main>
 
       {/* Quantity Booking Modal */}

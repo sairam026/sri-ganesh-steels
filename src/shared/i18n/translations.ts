@@ -111,6 +111,8 @@ export interface TranslationStrings {
     authLoggedInBadge: string;
     loginToBookBtn: string;
     loginRequiredToast: string;
+    tabMyAccount: string;
+    tabShopProducts: string;
   };
   admin: {
     loginTitle: string;
@@ -341,6 +343,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       authLoggedInBadge: "Logged In",
       loginToBookBtn: "Login to Book",
       loginRequiredToast: "Please login or create an account first to book products.",
+      tabMyAccount: "My Profile & Rewards",
+      tabShopProducts: "Shop Products",
     },
     admin: {
       loginTitle: "Owner Admin Login",
@@ -572,6 +576,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       authLoggedInBadge: "లాగిన్ అయ్యారు",
       loginToBookBtn: "బుక్ చేయడానికి లాగిన్ అవ్వండి",
       loginRequiredToast: "ప్రొడక్ట్స్ బుక్ చేయడానికి ముందుగా లాగిన్ అవ్వండి లేదా కొత్త ఖాతా తెరవండి.",
+      tabMyAccount: "నా ప్రొఫైల్ & రివార్డ్స్",
+      tabShopProducts: "షాప్ ప్రొడక్ట్స్",
     },
     admin: {
       loginTitle: "ఓనర్ అడ్మిన్ లాగిన్",
