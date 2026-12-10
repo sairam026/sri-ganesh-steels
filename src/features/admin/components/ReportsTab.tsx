@@ -23,7 +23,7 @@ import {
 } from "@/shared/components/ui/table";
 import { useLanguage } from "@/core/context/LanguageContext";
 import type { MemberTransactionRow } from "@/core/services/shopService";
-import type { MemberRole } from "@/shared/types/loyalty";
+import { formatDateWithTime, type MemberRole } from "@/shared/types/loyalty";
 
 type ReportPeriod = "today" | "7days" | "30days" | "lifetime";
 
@@ -216,7 +216,9 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
               <TableBody>
                 {pagedItems.map((tx) => (
                   <TableRow key={`${tx.memberPhone}-${tx.id}`}>
-                    <TableCell>{tx.date}</TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {formatDateWithTime(tx.date, tx.createdAt)}
+                    </TableCell>
                     <TableCell>
                       <span className="font-bold text-[#0F294A]">
                         {tx.memberName}

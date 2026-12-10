@@ -43,6 +43,7 @@ import {
 import {
   BAGS_FOR_REWARD,
   calculatePainterCommission,
+  formatDateWithTime,
   getMemberLevel,
   POINTS_GOAL,
   STAMPS_FOR_REWARD,
@@ -784,7 +785,9 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                   <TableBody>
                     {pagedSelectedTx.map((tx) => (
                       <TableRow key={tx.id}>
-                        <TableCell>{tx.date}</TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {formatDateWithTime(tx.date, tx.createdAt)}
+                        </TableCell>
                         <TableCell>{tx.itemSummary}</TableCell>
                         <TableCell>{tx.bags}</TableCell>
                         <TableCell>

@@ -216,7 +216,11 @@ export async function fetchMemberByPhone(phone: string): Promise<{
           id,
           commissionEarned: tx.commissionEarned ?? 0,
         }))
-        .sort((a, b) => b.date.localeCompare(a.date))
+        .sort(
+          (a, b) =>
+            (b.createdAt ?? 0) - (a.createdAt ?? 0) ||
+            b.date.localeCompare(a.date),
+        )
     : [];
 
   const redemptions = node.redemptions
@@ -295,7 +299,10 @@ export async function fetchAllTransactions(): Promise<MemberTransactionRow[]> {
     }
   }
 
-  return rows.sort((a, b) => b.date.localeCompare(a.date));
+  return rows.sort(
+    (a, b) =>
+      (b.createdAt ?? 0) - (a.createdAt ?? 0) || b.date.localeCompare(a.date),
+  );
 }
 
 export async function recordCustomerPurchase(params: {
@@ -368,6 +375,7 @@ export async function recordCustomerPurchase(params: {
     const txRef = push(ref(rtdb, `members/${cleanPhone}/transactions`));
     await set(txRef, {
       date: params.date,
+      createdAt: Date.now(),
       itemSummary:
         params.itemSummary.trim() ||
         (purchaseType === "paints" ? "Paint Buckets" : `${params.bags} Bags`),

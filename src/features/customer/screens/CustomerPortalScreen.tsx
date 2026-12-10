@@ -50,6 +50,7 @@ import {
 import {
   BAGS_FOR_REWARD,
   DEFAULT_SITE_SETTINGS,
+  formatDateWithTime,
   getMemberLevel,
   STAMPS_FOR_REWARD,
   type Member,
@@ -731,7 +732,9 @@ export const CustomerPortalScreen: React.FC = () => {
                       <TableBody>
                         {pagedTransactions.map((tx) => (
                           <TableRow key={tx.id}>
-                            <TableCell>{tx.date}</TableCell>
+                            <TableCell className="whitespace-nowrap">
+                              {formatDateWithTime(tx.date, tx.createdAt)}
+                            </TableCell>
                             <TableCell>{tx.itemSummary}</TableCell>
                             <TableCell>{tx.bags}</TableCell>
                             <TableCell>

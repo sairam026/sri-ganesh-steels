@@ -20,6 +20,7 @@ export interface Member {
 export interface PurchaseTransaction {
   id: string;
   date: string; // YYYY-MM-DD
+  createdAt?: number; // epoch ms when entered
   itemSummary: string; // e.g., "50 Cements" or "Asian Paints Buckets"
   bags: number;
   amount: number;
@@ -125,6 +126,19 @@ export function getMemberLevel(points: number): {
     return { level: 1, labelTe: "బ్రాంజ్ లెవెల్ (Level 1)", labelEn: "Bronze Level" };
   }
   return { level: 0, labelTe: "స్టార్టర్ మెంబర్", labelEn: "Starter Member" };
+}
+
+export function formatDateWithTime(dateStr: string, createdAt?: number): string {
+  if (typeof createdAt === "number" && createdAt > 0) {
+    return new Date(createdAt).toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+  return dateStr;
 }
 
 export const CATEGORY_LABELS: Record<ProductCategory, string> = {

@@ -245,7 +245,7 @@ export const BookingsTab: React.FC<BookingsTabProps> = ({
               </a>
               <a
                 href={`https://wa.me/91${b.customerPhone}?text=${encodeURIComponent(
-                  `Hello ${b.customerName}, contacting you from Sri Ganesh Steels & Cement regarding Bill ID ${b.billId} for ${b.productName} (${b.quantity} ${b.unit}).`,
+                  `Hello ${b.customerName}, contacting you from Sri Ganesh Steels & Cement regarding Bill ID ${b.billId} for ${b.productName} (${b.quantity} ${b.unit}).\n\nWebsite: https://sri-ganesh-steels.web.app`,
                 )}`}
                 target="_blank"
                 rel="noreferrer"
