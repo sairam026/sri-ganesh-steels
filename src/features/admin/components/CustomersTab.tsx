@@ -87,7 +87,8 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [village, setVillage] = useState("");
-  const [role, setRole] = useState<MemberRole>("");
+  const [role, setRole] = useState<MemberRole>("mason");
+  const [purchaseType, setPurchaseType] = useState<"cement" | "paints" | "other">("cement");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [itemSummary, setItemSummary] = useState("");
   const [bags, setBags] = useState("0");
@@ -95,9 +96,42 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
   const [pointsAdded, setPointsAdded] = useState("0");
   const [saving, setSaving] = useState(false);
 
+  const matchedMember =
+    phone.length === 10
+      ? members.find((m) => m.phone === phone) ?? null
+      : null;
+
+  const handlePhoneChange = (raw: string) => {
+    const clean = raw.replace(/\D/g, "");
+    setPhone(clean);
+    if (clean.length === 10) {
+      const found = members.find((m) => m.phone === clean);
+      if (found) {
+        setName(found.name);
+        setVillage(found.village);
+        setRole(found.role);
+        if (found.role === "painter") {
+          setPurchaseType("paints");
+          if (!itemSummary || itemSummary === "50 Cements") setItemSummary("Paint Buckets");
+        } else {
+          setPurchaseType("cement");
+          if (!itemSummary || itemSummary === "Paint Buckets") setItemSummary("50 Cements");
+        }
+        appToast.info(
+          lang === "en"
+            ? `Auto-filled details for ${found.name}`
+            : `${found.name} వివరాలు ఆటోమేటిక్‌గా ఫిల్ అయ్యాయి`,
+        );
+      }
+    }
+  };
+
   const previewAmount = Math.max(0, Number(amount) || 0);
+  const effectiveRole = matchedMember?.role ?? role;
   const previewCommission =
-    role === "painter" ? calculatePainterCommission(previewAmount) : 0;
+    effectiveRole === "painter" && purchaseType === "paints"
+      ? calculatePainterCommission(previewAmount)
+      : 0;
 
   const openMemberHistory = async (targetPhone: string) => {
     const cleanPhone = targetPhone.replace(/\D/g, "");
@@ -142,7 +176,8 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
         phone: cleanPhone,
         name,
         village,
-        role,
+        role: effectiveRole,
+        purchaseType,
         date,
         itemSummary,
         bags: numBags,
@@ -151,14 +186,21 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
       });
       appToast.success(
         `${updated.name} updated!`,
-        role === "painter" && numAmount > 0
+        effectiveRole === "painter" &&
+          purchaseType === "paints" &&
+          numAmount > 0
           ? `8% Commission added: ₹${calculatePainterCommission(numAmount).toLocaleString("en-IN")}`
           : undefined,
       );
       if (sendWhatsApp) {
-        openMemberWhatsApp(updated, settings, numPoints, numBags);
+        openMemberWhatsApp(
+          updated,
+          settings,
+          numPoints,
+          purchaseType === "cement" ? numBags : 0,
+        );
       }
-      setActiveSection(role);
+      setActiveSection(updated.role);
       setPhone("");
       setName("");
       setBags("0");
@@ -284,18 +326,22 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <FormDropDown
-            label={t.admin.roleLabel}
-            value={role}
+            label={
+              matchedMember
+                ? `${t.admin.roleLabel} (Locked)`
+                : t.admin.roleLabel
+            }
+            value={effectiveRole}
+            disabled={Boolean(matchedMember)}
             onValueChange={(v) => {
               const nextRole = v as MemberRole;
               setRole(nextRole);
-              if (nextRole === "painter" && itemSummary === "50 Cements") {
-                setItemSummary("Paint Buckets");
-              } else if (
-                nextRole === "mason" &&
-                itemSummary === "Paint Buckets"
-              ) {
-                setItemSummary("50 Cements");
+              if (nextRole === "painter") {
+                setPurchaseType("paints");
+                if (!itemSummary || itemSummary === "50 Cements") setItemSummary("Paint Buckets");
+              } else {
+                setPurchaseType("cement");
+                if (!itemSummary || itemSummary === "Paint Buckets") setItemSummary("50 Cements");
               }
             }}
             options={[
@@ -304,13 +350,58 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
               { label: t.customer.roleCustomer, value: "customer" },
             ]}
           />
+          <FormDropDown
+            label={lang === "en" ? "Purchase Item Type" : "కొనుగోలు రకం"}
+            value={purchaseType}
+            onValueChange={(v) => {
+              const nextType = v as "cement" | "paints" | "other";
+              setPurchaseType(nextType);
+              if (nextType === "paints" && (!itemSummary || itemSummary === "50 Cements")) {
+                setItemSummary("Paint Buckets");
+              } else if (nextType === "cement" && (!itemSummary || itemSummary === "Paint Buckets")) {
+                setItemSummary("50 Cements");
+              }
+            }}
+            options={[
+              {
+                label:
+                  lang === "en"
+                    ? "Cement Bags (Adds to 500-Bag Progress)"
+                    : "సిమెంట్ బస్తాలు (500 బస్తాల ప్రోగ్రెస్‌కు జమ)",
+                value: "cement",
+              },
+              {
+                label:
+                  lang === "en"
+                    ? "Paints (8% Painter Commission Only)"
+                    : "పెయింట్స్ (8% పెయింటర్ కమిషన్ మాత్రమే)",
+                value: "paints",
+              },
+              {
+                label:
+                  lang === "en"
+                    ? "Steel / Hardware (No Bag Progress)"
+                    : "స్టీల్ / హార్డ్‌వేర్",
+                value: "other",
+              },
+            ]}
+          />
           <FormInput
             label={t.admin.phoneIdLabel}
             type="tel"
             maxLength={10}
             value={phone}
-            onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
+            onChange={(e) => handlePhoneChange(e.target.value)}
             placeholder="9848012345"
+            helperText={
+              phone.length === 10
+                ? matchedMember
+                  ? `✓ Existing ${matchedMember.role}: ${matchedMember.name} (${matchedMember.village})`
+                  : lang === "en"
+                    ? "New number — enter Name & Village to register"
+                    : "కొత్త నంబర్ — పేరు & గ్రామం ఎంటర్ చేయండి"
+                : undefined
+            }
           />
           <FormInput
             label={t.admin.nameLabel}
@@ -336,13 +427,15 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
             onChange={(e) => setItemSummary(e.target.value)}
             placeholder="e.g., 50 Cements / Paint Buckets"
           />
-          <FormInput
-            label={t.admin.bagsLabel}
-            type="number"
-            min={0}
-            value={bags}
-            onChange={(e) => setBags(e.target.value)}
-          />
+          {purchaseType === "cement" && (
+            <FormInput
+              label={t.admin.bagsLabel}
+              type="number"
+              min={0}
+              value={bags}
+              onChange={(e) => setBags(e.target.value)}
+            />
+          )}
           <FormInput
             label={t.admin.amountLabel}
             type="number"
@@ -359,7 +452,9 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
           />
         </div>
 
-        {role === "painter" && previewAmount > 0 && (
+        {effectiveRole === "painter" &&
+          purchaseType === "paints" &&
+          previewAmount > 0 && (
           <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-[#F9A8D4] bg-[#FDF2F8] px-3.5 py-2 text-xs font-extrabold text-[#9D174D]">
             <Paintbrush className="size-4" />
             {t.admin.painterCommissionHint(previewCommission)}

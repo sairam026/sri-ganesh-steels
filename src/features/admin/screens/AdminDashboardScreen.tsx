@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   BarChart3,
+  BellRing,
   ClipboardList,
   LogIn,
   LogOut,
@@ -23,6 +24,7 @@ import {
   fetchBookings,
   fetchProducts,
   fetchSiteSettings,
+  subscribeBookings,
   type MemberTransactionRow,
 } from "@/core/services/shopService";
 import {
@@ -40,7 +42,13 @@ import { ShopSettingsTab } from "@/features/admin/components/ShopSettingsTab";
 import { SHOP_IMAGES } from "@/shared/utils/constants/images";
 import { appToast } from "@/shared/utils/helpers/appToast";
 
-type AdminTab = "bookings" | "products" | "customers" | "reports" | "settings";
+type AdminTab =
+  | "new_bookings"
+  | "bookings"
+  | "products"
+  | "customers"
+  | "reports"
+  | "settings";
 
 export const AdminDashboardScreen: React.FC = () => {
   const navigate = useNavigate();
@@ -57,13 +65,14 @@ export const AdminDashboardScreen: React.FC = () => {
   const [password, setPassword] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<AdminTab>("bookings");
+  const [activeTab, setActiveTab] = useState<AdminTab>("new_bookings");
   const [loadingData, setLoadingData] = useState(false);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [transactions, setTransactions] = useState<MemberTransactionRow[]>([]);
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+  const seenPendingIdsRef = useRef<Set<string> | null>(null);
 
   const loadAllData = useCallback(async () => {
     setLoadingData(true);
@@ -88,10 +97,35 @@ export const AdminDashboardScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (isOwner) {
-      loadAllData();
+    if (!isOwner) {
+      seenPendingIdsRef.current = null;
+      return;
     }
-  }, [isOwner, loadAllData]);
+
+    loadAllData();
+
+    const unsubscribe = subscribeBookings((nextBookings) => {
+      setBookings(nextBookings);
+
+      const nextPending = nextBookings.filter((b) => b.status === "pending");
+      if (seenPendingIdsRef.current === null) {
+        seenPendingIdsRef.current = new Set(nextPending.map((b) => b.id));
+        return;
+      }
+
+      for (const b of nextPending) {
+        if (!seenPendingIdsRef.current.has(b.id)) {
+          appToast.info(
+            lang === "en" ? "New Booking Received!" : "కొత్త బుకింగ్ వచ్చింది!",
+            `${b.customerName} (${b.customerPhone}) • ${b.productName} (${b.quantity} ${b.unit})`,
+          );
+        }
+      }
+      seenPendingIdsRef.current = new Set(nextPending.map((b) => b.id));
+    });
+
+    return () => unsubscribe();
+  }, [isOwner, loadAllData, lang]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -222,9 +256,8 @@ export const AdminDashboardScreen: React.FC = () => {
       ? "Sri Ganesh Steels & Cement"
       : settings.shopName;
 
-  const pendingBookingsCount = bookings.filter(
-    (b) => b.status === "pending",
-  ).length;
+  const pendingBookings = bookings.filter((b) => b.status === "pending");
+  const processedBookings = bookings.filter((b) => b.status !== "pending");
 
   return (
     <div className="min-h-screen bg-[#F1F5F9] text-[#0F172A]">
@@ -282,16 +315,23 @@ export const AdminDashboardScreen: React.FC = () => {
       />
 
       <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">
-        <div className="flex flex-wrap gap-2 rounded-2xl border border-[#CBD5E1] bg-white p-2.5 shadow-sm">
+        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto rounded-2xl border border-[#CBD5E1] bg-white p-2.5 shadow-sm">
+          <Button
+            variant={activeTab === "new_bookings" ? "default" : "ghost"}
+            onClick={() => setActiveTab("new_bookings")}
+          >
+            <BellRing className="size-4" />
+            {t.admin.tabNewBookings} ({pendingBookings.length})
+            {pendingBookings.length > 0 && (
+              <Badge variant="gold">{pendingBookings.length} New</Badge>
+            )}
+          </Button>
           <Button
             variant={activeTab === "bookings" ? "default" : "ghost"}
             onClick={() => setActiveTab("bookings")}
           >
             <ClipboardList className="size-4" />
-            {t.admin.tabBookings} ({bookings.length})
-            {pendingBookingsCount > 0 && (
-              <Badge variant="gold">{pendingBookingsCount} New</Badge>
-            )}
+            {t.admin.tabBookings} ({processedBookings.length})
           </Button>
           <Button
             variant={activeTab === "products" ? "default" : "ghost"}
@@ -327,8 +367,18 @@ export const AdminDashboardScreen: React.FC = () => {
           <AppLoader label={t.common.loading} />
         ) : (
           <>
+            {activeTab === "new_bookings" && (
+              <BookingsTab
+                bookings={pendingBookings}
+                onRefresh={loadAllData}
+                emptyMessage={t.admin.noNewBookings}
+              />
+            )}
             {activeTab === "bookings" && (
-              <BookingsTab bookings={bookings} onRefresh={loadAllData} />
+              <BookingsTab
+                bookings={processedBookings}
+                onRefresh={loadAllData}
+              />
             )}
             {activeTab === "products" && (
               <ProductsTab products={products} onRefresh={loadAllData} />

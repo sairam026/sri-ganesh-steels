@@ -1,5 +1,6 @@
 import {
   get,
+  onValue,
   push,
   ref,
   remove,
@@ -90,10 +91,10 @@ export async function createBooking(
   return { id: newRef.key ?? "", billId };
 }
 
-export async function fetchBookings(): Promise<Booking[]> {
-  const snap = await get(ref(rtdb, "bookings"));
-  if (!snap.exists()) return [];
-  const raw = snap.val() as Record<string, Omit<Booking, "id">>;
+function mapBookingsSnapshot(
+  raw: Record<string, Omit<Booking, "id">> | null,
+): Booking[] {
+  if (!raw) return [];
   return Object.entries(raw)
     .map(([id, data]) => ({
       ...data,
@@ -101,6 +102,33 @@ export async function fetchBookings(): Promise<Booking[]> {
       billId: data.billId ?? `SGS-${id.slice(-6).toUpperCase()}`,
     }))
     .sort((a, b) => Number(b.createdAt ?? 0) - Number(a.createdAt ?? 0));
+}
+
+export async function fetchBookings(): Promise<Booking[]> {
+  const snap = await get(ref(rtdb, "bookings"));
+  if (!snap.exists()) return [];
+  return mapBookingsSnapshot(
+    snap.val() as Record<string, Omit<Booking, "id">>,
+  );
+}
+
+export function subscribeBookings(
+  onData: (bookings: Booking[]) => void,
+  onError?: (err: Error) => void,
+): () => void {
+  const bookingsRef = ref(rtdb, "bookings");
+  return onValue(
+    bookingsRef,
+    (snap) => {
+      const val = snap.exists()
+        ? (snap.val() as Record<string, Omit<Booking, "id">>)
+        : null;
+      onData(mapBookingsSnapshot(val));
+    },
+    (err) => {
+      onError?.(err);
+    },
+  );
 }
 
 export async function updateBookingStatus(
@@ -275,6 +303,7 @@ export async function recordCustomerPurchase(params: {
   name: string;
   village: string;
   role: MemberRole;
+  purchaseType?: "cement" | "paints" | "other";
   date: string;
   itemSummary: string;
   bags: number;
@@ -283,17 +312,27 @@ export async function recordCustomerPurchase(params: {
 }): Promise<Member> {
   const cleanPhone = params.phone.replace(/\D/g, "");
   const memberRef = ref(rtdb, `members/${cleanPhone}`);
-  const commissionEarned =
-    params.role === "painter" ? calculatePainterCommission(params.amount) : 0;
+  const purchaseType = params.purchaseType ?? (params.role === "painter" ? "paints" : "cement");
 
   const result = await runTransaction(memberRef, (current) => {
     const prev = (current as StoredMemberNode | null) ?? null;
+    // Keep existing member's registered role locked
+    const effectiveRole: MemberRole = prev?.role ?? params.role;
     const prevRewards = prev?.rewardsGivenCount ?? 0;
     const prevCycleBags =
       prev?.cycleBags ??
       Math.max(0, (prev?.totalBags ?? 0) - prevRewards * 500);
-    const newBags = (prev?.totalBags ?? 0) + params.bags;
-    const newCycleBags = prevCycleBags + params.bags;
+
+    // Only cement bag purchases increase the bags count & 500-bag progress bar
+    const bagsToCredit = purchaseType === "cement" ? params.bags : 0;
+    // Only paint purchases by a registered painter earn 8% commission
+    const commissionEarned =
+      effectiveRole === "painter" && purchaseType === "paints"
+        ? calculatePainterCommission(params.amount)
+        : 0;
+
+    const newBags = (prev?.totalBags ?? 0) + bagsToCredit;
+    const newCycleBags = prevCycleBags + bagsToCredit;
     const newAmount = (prev?.totalAmount ?? 0) + params.amount;
     const newPoints = (prev?.points ?? 0) + params.pointsAdded;
     const newCommission = (prev?.totalCommission ?? 0) + commissionEarned;
@@ -303,7 +342,7 @@ export async function recordCustomerPurchase(params: {
       phone: cleanPhone,
       name: params.name.trim() || prev?.name || "Customer",
       village: params.village.trim() || prev?.village || "Chandur",
-      role: params.role,
+      role: effectiveRole,
       totalBags: newBags,
       cycleBags: newCycleBags,
       rewardsGivenCount: prevRewards,
@@ -317,19 +356,28 @@ export async function recordCustomerPurchase(params: {
     };
   });
 
+  const saved = result.snapshot.val() as StoredMemberNode;
+  const effectiveRole = saved.role;
+  const bagsToCredit = purchaseType === "cement" ? params.bags : 0;
+  const commissionEarned =
+    effectiveRole === "painter" && purchaseType === "paints"
+      ? calculatePainterCommission(params.amount)
+      : 0;
+
   if (params.bags > 0 || params.amount > 0 || params.pointsAdded > 0) {
     const txRef = push(ref(rtdb, `members/${cleanPhone}/transactions`));
     await set(txRef, {
       date: params.date,
-      itemSummary: params.itemSummary.trim() || `${params.bags} Bags`,
-      bags: params.bags,
+      itemSummary:
+        params.itemSummary.trim() ||
+        (purchaseType === "paints" ? "Paint Buckets" : `${params.bags} Bags`),
+      bags: bagsToCredit,
       amount: params.amount,
       commissionEarned,
       pointsAdded: params.pointsAdded,
     });
   }
 
-  const saved = result.snapshot.val() as StoredMemberNode;
   const { transactions: _t, redemptions: _r, ...member } = saved;
   return normalizeMember(member);
 }

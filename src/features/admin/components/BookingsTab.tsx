@@ -11,10 +11,12 @@ import {
   Package,
   Clock,
   CheckCircle2,
+  Search,
   XCircle,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
+import { FormInput } from "@/shared/components/widgets/inputs/FormInput";
 import {
   PaginationBar,
   paginateItems,
@@ -31,15 +33,28 @@ import { appToast } from "@/shared/utils/helpers/appToast";
 interface BookingsTabProps {
   bookings: Booking[];
   onRefresh: () => void;
+  emptyMessage?: string;
 }
 
 export const BookingsTab: React.FC<BookingsTabProps> = ({
   bookings,
   onRefresh,
+  emptyMessage,
 }) => {
   const { t, lang } = useLanguage();
   const [page, setPage] = React.useState(1);
-  const { pagedItems, totalPages, safePage } = paginateItems(bookings, page, 8);
+  const [phoneSearch, setPhoneSearch] = React.useState("");
+
+  const cleanSearch = phoneSearch.replace(/\D/g, "");
+  const filteredBookings = cleanSearch
+    ? bookings.filter((b) => b.customerPhone.includes(cleanSearch))
+    : bookings;
+
+  const { pagedItems, totalPages, safePage } = paginateItems(
+    filteredBookings,
+    page,
+    8,
+  );
 
   const handleConfirm = async (booking: Booking) => {
     try {
@@ -88,14 +103,56 @@ export const BookingsTab: React.FC<BookingsTabProps> = ({
   if (bookings.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-8 text-center text-sm text-[#64748B]">
-        {t.admin.noBookings}
+        {emptyMessage ?? t.admin.noBookings}
       </div>
     );
   }
 
   return (
-    <div>
-      <div className="grid gap-3 md:grid-cols-2">
+    <div className="space-y-4">
+      {/* Search Bookings by Phone Number */}
+      <div className="flex flex-col gap-2 rounded-2xl border border-[#CBD5E1] bg-white p-3.5 shadow-sm sm:flex-row sm:items-center">
+        <FormInput
+          type="tel"
+          maxLength={10}
+          value={phoneSearch}
+          onChange={(e) => {
+            setPhoneSearch(e.target.value.replace(/\D/g, ""));
+            setPage(1);
+          }}
+          placeholder={
+            lang === "en"
+              ? "Search bookings by mobile number..."
+              : "మొబైల్ నంబర్‌తో బుకింగ్స్ వెతకండి..."
+          }
+          leftIcon={<Search className="size-4" />}
+          rightElement={
+            phoneSearch ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPhoneSearch("");
+                  setPage(1);
+                }}
+                className="cursor-pointer rounded-md p-1 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+                aria-label="Clear search"
+              >
+                <X className="size-4" />
+              </button>
+            ) : undefined
+          }
+        />
+      </div>
+
+      {filteredBookings.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-8 text-center text-sm text-[#64748B]">
+          {lang === "en"
+            ? `No bookings found for "${cleanSearch}".`
+            : `"${cleanSearch}" నంబర్‌తో బుకింగ్స్ ఏవీ లేవు.`}
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-3 md:grid-cols-2">
         {pagedItems.map((b) => (
           <div
             key={b.id}
@@ -164,15 +221,18 @@ export const BookingsTab: React.FC<BookingsTabProps> = ({
             </div>
 
             <div className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm">
-              <p className="flex items-center gap-1.5 font-bold text-[#0F172A]">
-                <Package className="size-4 text-[#2563EB]" />
-                <span>{b.productName} —</span>
-                <span className="text-[#2563EB]">
-                  {b.quantity} / {b.unit}
+              <div className="flex flex-wrap items-center gap-2 font-bold text-[#0F172A]">
+                <Package className="size-4 shrink-0 text-[#2563EB]" />
+                <span>{b.productName}</span>
+                <span className="rounded-md bg-[#DBEAFE] px-2 py-0.5 text-xs font-extrabold text-[#1E40AF]">
+                  {b.quantity} {lang === "en" ? "Ordered" : "ఆర్డర్"}
                 </span>
-              </p>
+                <span className="rounded-md bg-[#E2E8F0] px-2 py-0.5 text-xs font-semibold text-[#0F294A]">
+                  {lang === "en" ? "Unit" : "యూనిట్"}: {b.unit}
+                </span>
+              </div>
               {b.note && (
-                <p className="mt-1 text-xs text-[#64748B]">Note: {b.note}</p>
+                <p className="mt-1.5 text-xs text-[#64748B]">Note: {b.note}</p>
               )}
             </div>
 
@@ -227,12 +287,14 @@ export const BookingsTab: React.FC<BookingsTabProps> = ({
           </div>
         ))}
       </div>
-      <PaginationBar
-        page={safePage}
-        totalPages={totalPages}
-        totalItems={bookings.length}
-        onPageChange={setPage}
-      />
+          <PaginationBar
+            page={safePage}
+            totalPages={totalPages}
+            totalItems={filteredBookings.length}
+            onPageChange={setPage}
+          />
+        </>
+      )}
     </div>
   );
 };

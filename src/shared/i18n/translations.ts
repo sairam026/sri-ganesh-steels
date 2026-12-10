@@ -123,7 +123,9 @@ export interface TranslationStrings {
     panelTitle: string;
     loggedInAs: string;
     logout: string;
+    tabNewBookings: string;
     tabBookings: string;
+    noNewBookings: string;
     tabProducts: string;
     tabCustomers: string;
     tabReports: string;
@@ -300,7 +302,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       noHistory: "No purchase history recorded yet.",
       colDate: "Date",
       colItem: "Items",
-      colBags: "Bags",
+      colBags: "Bags / Units",
       colAmount: "Amount (₹)",
       colCommission: "8% Comm. (₹)",
       colPoints: "Points",
@@ -355,7 +357,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       panelTitle: "Owner Admin Panel",
       loggedInAs: "Logged in as",
       logout: "Logout",
+      tabNewBookings: "New Bookings",
       tabBookings: "Bookings",
+      noNewBookings: "No new pending bookings right now.",
       tabProducts: "Products & Stock",
       tabCustomers: "Masons, Painters & Customers",
       tabReports: "Sales Reports",
@@ -398,7 +402,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       villageLabel: "Village / Area",
       dateLabel: "Purchase Date",
       itemDetailsLabel: "Purchase Details",
-      bagsLabel: "Bags Count (50 bags = 1 stamp)",
+      bagsLabel: "Bags / Units (50 cement bags = 1 stamp)",
       amountLabel: "Bill Amount (₹)",
       pointsLabel: "Reward Points Added",
       painterCommissionHint: (amt) =>
@@ -533,7 +537,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       noHistory: "ఇంకా కొనుగోలు చరిత్ర నమోదు కాలేదు.",
       colDate: "తేదీ",
       colItem: "వివరాలు",
-      colBags: "బస్తాలు",
+      colBags: "బస్తాలు / యూనిట్లు",
       colAmount: "మొత్తం (₹)",
       colCommission: "8% కమిషన్ (₹)",
       colPoints: "పాయింట్స్",
@@ -588,7 +592,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       panelTitle: "ఓనర్ అడ్మిన్ ప్యానెల్",
       loggedInAs: "లాగిన్",
       logout: "లాగౌట్",
+      tabNewBookings: "కొత్త బుకింగ్స్",
       tabBookings: "బుకింగ్స్",
+      noNewBookings: "ప్రస్తుతం కొత్త పెండింగ్ బుకింగ్స్ లేవు.",
       tabProducts: "ప్రొడక్ట్స్ & స్టాక్",
       tabCustomers: "మేస్త్రీలు, పెయింటర్స్ & కస్టమర్లు",
       tabReports: "సేల్స్ రిపోర్ట్స్",
@@ -631,7 +637,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       villageLabel: "గ్రామం / ఏరియా",
       dateLabel: "కొనుగోలు తేదీ",
       itemDetailsLabel: "కొనుగోలు వివరాలు",
-      bagsLabel: "బస్తాల సంఖ్య (50 బస్తాలు = 1 స్టాంప్)",
+      bagsLabel: "బస్తాలు / యూనిట్లు (50 సిమెంట్ బస్తాలు = 1 స్టాంప్)",
       amountLabel: "బిల్లు మొత్తం (₹)",
       pointsLabel: "జతచేసే రివార్డ్ పాయింట్స్",
       painterCommissionHint: (amt) =>

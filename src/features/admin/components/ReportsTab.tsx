@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
+import { FormDropDown } from "@/shared/components/widgets/dropdown/FormDropDown";
 import {
   PaginationBar,
   paginateItems,
@@ -22,8 +23,9 @@ import {
 } from "@/shared/components/ui/table";
 import { useLanguage } from "@/core/context/LanguageContext";
 import type { MemberTransactionRow } from "@/core/services/shopService";
+import type { MemberRole } from "@/shared/types/loyalty";
 
-type ReportPeriod = "today" | "7days" | "30days";
+type ReportPeriod = "today" | "7days" | "30days" | "lifetime";
 
 function formatLocalYMD(date: Date): string {
   const y = date.getFullYear();
@@ -37,11 +39,18 @@ interface ReportsTabProps {
 }
 
 export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [period, setPeriod] = useState<ReportPeriod>("today");
+  const [roleFilter, setRoleFilter] = useState<"all" | MemberRole>("all");
   const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
+    if (period === "lifetime") {
+      return transactions.filter(
+        (tx) => roleFilter === "all" || tx.memberRole === roleFilter,
+      );
+    }
+
     const now = new Date();
     const todayStr = formatLocalYMD(now);
     const daysBack = period === "today" ? 0 : period === "7days" ? 6 : 29;
@@ -50,9 +59,12 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
     const startStr = formatLocalYMD(start);
 
     return transactions.filter(
-      (tx) => tx.date >= startStr && tx.date <= todayStr,
+      (tx) =>
+        (roleFilter === "all" || tx.memberRole === roleFilter) &&
+        tx.date >= startStr &&
+        tx.date <= todayStr,
     );
-  }, [transactions, period]);
+  }, [transactions, period, roleFilter]);
 
   const summary = useMemo(() => {
     return filtered.reduce(
@@ -77,7 +89,24 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
           {t.admin.reportsTitle}
         </h2>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <FormDropDown
+            containerClassName="w-48"
+            value={roleFilter}
+            onValueChange={(v) => {
+              setRoleFilter(v as "all" | MemberRole);
+              setPage(1);
+            }}
+            options={[
+              {
+                label: lang === "en" ? "All Members" : "అందరు సభ్యులు",
+                value: "all",
+              },
+              { label: t.admin.sectionMasons, value: "mason" },
+              { label: t.admin.sectionPainters, value: "painter" },
+              { label: t.admin.sectionCustomers, value: "customer" },
+            ]}
+          />
           <Button
             size="sm"
             variant={period === "today" ? "default" : "outline"}
@@ -107,6 +136,16 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
             }}
           >
             {t.admin.period30Days}
+          </Button>
+          <Button
+            size="sm"
+            variant={period === "lifetime" ? "default" : "outline"}
+            onClick={() => {
+              setPeriod("lifetime");
+              setPage(1);
+            }}
+          >
+            {lang === "en" ? "Lifetime" : "లైఫ్‌టైమ్ (అన్నీ)"}
           </Button>
         </div>
       </div>
