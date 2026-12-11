@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import {
   BarChart3,
+  FileSpreadsheet,
+  FileText,
   IndianRupee,
   Package,
   Paintbrush,
@@ -24,6 +26,11 @@ import {
 import { useLanguage } from "@/core/context/LanguageContext";
 import type { MemberTransactionRow } from "@/core/services/shopService";
 import { formatDateWithTime, type MemberRole } from "@/shared/types/loyalty";
+import { appToast } from "@/shared/utils/helpers/appToast";
+import {
+  exportSalesReportCsv,
+  exportSalesReportPdf,
+} from "@/features/admin/utils/salesReportExport";
 
 type ReportPeriod = "today" | "7days" | "30days" | "lifetime";
 
@@ -79,6 +86,62 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
   }, [filtered]);
 
   const { pagedItems, totalPages, safePage } = paginateItems(filtered, page, 10);
+
+  const periodLabel =
+    period === "today"
+      ? t.admin.periodToday
+      : period === "7days"
+        ? t.admin.period7Days
+        : period === "30days"
+          ? t.admin.period30Days
+          : lang === "en"
+            ? "Lifetime"
+            : "లైఫ్‌టైమ్ (అన్నీ)";
+
+  const roleLabel =
+    roleFilter === "all"
+      ? lang === "en"
+        ? "All Members"
+        : "అందరు సభ్యులు"
+      : roleFilter === "mason"
+        ? t.admin.sectionMasons
+        : roleFilter === "painter"
+          ? t.admin.sectionPainters
+          : t.admin.sectionCustomers;
+
+  const handleDownloadCsv = () => {
+    if (period === "lifetime" || filtered.length === 0) return;
+    exportSalesReportCsv({
+      rows: filtered,
+      summary,
+      periodSlug: period,
+      periodLabel,
+      roleSlug: roleFilter,
+      roleLabel,
+    });
+    appToast.success(
+      lang === "en" ? "Excel (.csv) downloaded!" : "Excel (.csv) డౌన్‌లోడ్ అయింది!",
+    );
+  };
+
+  const handleDownloadPdf = () => {
+    if (period === "lifetime" || filtered.length === 0) return;
+    const opened = exportSalesReportPdf({
+      rows: filtered,
+      summary,
+      periodSlug: period,
+      periodLabel,
+      roleSlug: roleFilter,
+      roleLabel,
+    });
+    if (!opened) {
+      appToast.error(
+        lang === "en"
+          ? "Please allow pop-ups to save or print the PDF"
+          : "PDF సేవ్ చేయడానికి దయచేసి pop-ups అనుమతించండి",
+      );
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -147,6 +210,28 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
           >
             {lang === "en" ? "Lifetime" : "లైఫ్‌టైమ్ (అన్నీ)"}
           </Button>
+          {period !== "lifetime" && (
+            <>
+              <Button
+                size="sm"
+                variant="success"
+                disabled={filtered.length === 0}
+                onClick={handleDownloadCsv}
+              >
+                <FileSpreadsheet className="size-4" />
+                {lang === "en" ? "Excel" : "ఎక్సెల్"}
+              </Button>
+              <Button
+                size="sm"
+                variant="gold"
+                disabled={filtered.length === 0}
+                onClick={handleDownloadPdf}
+              >
+                <FileText className="size-4" />
+                PDF
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
