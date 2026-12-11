@@ -12,6 +12,7 @@ import {
   BarChart3,
   BellRing,
   ClipboardList,
+  Landmark,
   LogOut,
   Package,
   Settings,
@@ -27,6 +28,7 @@ import {
   fetchAllMembers,
   fetchAllTransactions,
   fetchBookings,
+  fetchPermissionRequests,
   fetchProducts,
   fetchSiteSettings,
   subscribeBookings,
@@ -36,6 +38,7 @@ import {
   DEFAULT_SITE_SETTINGS,
   type Booking,
   type Member,
+  type PermissionRequest,
   type Product,
   type SiteSettings,
 } from "@/shared/types/loyalty";
@@ -70,10 +73,16 @@ const ShopSettingsTab = lazy(() =>
     default: m.ShopSettingsTab,
   })),
 );
+const PermissionsTab = lazy(() =>
+  import("@/features/admin/components/PermissionsTab").then((m) => ({
+    default: m.PermissionsTab,
+  })),
+);
 
 type AdminTab =
   | "new_bookings"
   | "bookings"
+  | "permissions"
   | "products"
   | "customers"
   | "reports"
@@ -95,23 +104,28 @@ export const AdminDashboardScreen: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [transactions, setTransactions] = useState<MemberTransactionRow[]>([]);
+  const [permissionRequests, setPermissionRequests] = useState<
+    PermissionRequest[]
+  >([]);
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const seenPendingIdsRef = useRef<Set<string> | null>(null);
 
   const loadAllData = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [b, p, m, tx, s] = await Promise.all([
+      const [b, p, m, tx, pr, s] = await Promise.all([
         fetchBookings(),
         fetchProducts(),
         fetchAllMembers(),
         fetchAllTransactions(),
+        fetchPermissionRequests(),
         fetchSiteSettings(),
       ]);
       setBookings(b);
       setProducts(p);
       setMembers(m);
       setTransactions(tx);
+      setPermissionRequests(pr);
       setSettings(s);
     } catch {
       appToast.error("Failed to load data (check database rules)");
@@ -181,6 +195,9 @@ export const AdminDashboardScreen: React.FC = () => {
 
   const pendingBookings = bookings.filter((b) => b.status === "pending");
   const processedBookings = bookings.filter((b) => b.status !== "pending");
+  const pendingPermissionsCount = permissionRequests.filter(
+    (r) => r.status === "pending",
+  ).length;
 
   return (
     <div className="min-h-screen bg-[#F1F5F9] text-[#0F172A]">
@@ -257,6 +274,17 @@ export const AdminDashboardScreen: React.FC = () => {
             {t.admin.tabBookings} ({processedBookings.length})
           </Button>
           <Button
+            variant={activeTab === "permissions" ? "default" : "ghost"}
+            onClick={() => setActiveTab("permissions")}
+          >
+            <Landmark className="size-4" />
+            {lang === "en" ? "Permissions" : "పర్మిషన్లు"} (
+            {permissionRequests.length})
+            {pendingPermissionsCount > 0 && (
+              <Badge variant="gold">{pendingPermissionsCount} New</Badge>
+            )}
+          </Button>
+          <Button
             variant={activeTab === "products" ? "default" : "ghost"}
             onClick={() => setActiveTab("products")}
           >
@@ -300,6 +328,12 @@ export const AdminDashboardScreen: React.FC = () => {
             {activeTab === "bookings" && (
               <BookingsTab
                 bookings={processedBookings}
+                onRefresh={loadAllData}
+              />
+            )}
+            {activeTab === "permissions" && (
+              <PermissionsTab
+                requests={permissionRequests}
                 onRefresh={loadAllData}
               />
             )}

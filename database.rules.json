@@ -21,6 +21,12 @@
         ".read": "(auth != null && auth.token.email === $phone + '@customer.sriganesh.local') || (auth != null && !auth.token.email.endsWith('@customer.sriganesh.local'))",
         ".write": "(auth != null && !auth.token.email.endsWith('@customer.sriganesh.local')) || (auth != null && auth.token.email === $phone + '@customer.sriganesh.local' && !data.exists() && newData.child('phone').val() === $phone && newData.child('totalBags').val() === 0 && newData.child('totalAmount').val() === 0 && newData.child('totalCommission').val() === 0 && newData.child('points').val() === 0)"
       }
+    },
+    "permissionRequests": {
+      ".read": "auth != null && !auth.token.email.endsWith('@customer.sriganesh.local')",
+      "$reqId": {
+        ".write": "(auth != null && !auth.token.email.endsWith('@customer.sriganesh.local')) || (!data.exists() && newData.child('name').isString() && newData.child('phone').isString() && newData.child('region').isString() && newData.child('status').val() === 'pending')"
+      }
     }
   }
 }

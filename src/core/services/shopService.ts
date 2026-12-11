@@ -19,6 +19,8 @@ import {
   type BookingStatus,
   type Member,
   type MemberRole,
+  type PermissionRequest,
+  type PermissionRequestStatus,
   type Product,
   type PurchaseTransaction,
   type RewardRedemption,
@@ -448,4 +450,37 @@ export async function giveMemberReward(phone: string): Promise<void> {
 
 export async function deleteMember(phone: string): Promise<void> {
   await remove(ref(rtdb, `members/${phone.replace(/\D/g, "")}`));
+}
+
+// ---------------- PERMISSION / LRS / BRS REQUESTS ----------------
+export async function createPermissionRequest(
+  req: Omit<PermissionRequest, "id" | "status" | "createdAt">,
+): Promise<string> {
+  const newRef = push(ref(rtdb, "permissionRequests"));
+  await set(newRef, {
+    ...req,
+    status: "pending",
+    createdAt: serverTimestamp(),
+  });
+  return newRef.key ?? "";
+}
+
+export async function fetchPermissionRequests(): Promise<PermissionRequest[]> {
+  const snap = await get(ref(rtdb, "permissionRequests"));
+  if (!snap.exists()) return [];
+  const raw = snap.val() as Record<string, Omit<PermissionRequest, "id">>;
+  return Object.entries(raw)
+    .map(([id, data]) => ({ ...data, id }))
+    .sort((a, b) => Number(b.createdAt ?? 0) - Number(a.createdAt ?? 0));
+}
+
+export async function updatePermissionRequestStatus(
+  id: string,
+  status: PermissionRequestStatus,
+): Promise<void> {
+  await update(ref(rtdb, `permissionRequests/${id}`), { status });
+}
+
+export async function deletePermissionRequest(id: string): Promise<void> {
+  await remove(ref(rtdb, `permissionRequests/${id}`));
 }

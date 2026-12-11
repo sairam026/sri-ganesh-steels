@@ -18,17 +18,26 @@ import {
   Star,
   Medal,
   Crown,
+  Landmark,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
+import { FormInput } from "@/shared/components/widgets/inputs/FormInput";
+import { FormDropDown } from "@/shared/components/widgets/dropdown/FormDropDown";
+import { PrimaryModal } from "@/shared/components/widgets/Modal/PrimaryModal";
 import { ShopNavbar } from "@/shared/components/layout/ShopNavbar";
 import { useLanguage } from "@/core/context/LanguageContext";
-import { fetchSiteSettings } from "@/core/services/shopService";
+import {
+  createPermissionRequest,
+  fetchSiteSettings,
+} from "@/core/services/shopService";
 import {
   DEFAULT_SITE_SETTINGS,
   type SiteSettings,
 } from "@/shared/types/loyalty";
 import { SHOP_IMAGES } from "@/shared/utils/constants/images";
+import { appToast } from "@/shared/utils/helpers/appToast";
 
 const OFFERING_ICONS = [Building2, Hammer, Paintbrush, FileText];
 
@@ -36,6 +45,72 @@ export const LandingPageScreen: React.FC = () => {
   const navigate = useNavigate();
   const { t, lang } = useLanguage();
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+
+  // Permission / LRS / BRS Request Modal State
+  const [permModalOpen, setPermModalOpen] = useState(false);
+  const [permName, setPermName] = useState("");
+  const [permPhone, setPermPhone] = useState("");
+  const [permRegion, setPermRegion] = useState("");
+  const [permService, setPermService] = useState("Municipal Permission");
+  const [submittingPerm, setSubmittingPerm] = useState(false);
+
+  const handlePermissionSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanPhone = permPhone.replace(/\D/g, "");
+    if (!permName.trim()) {
+      appToast.error(
+        lang === "en" ? "Please enter your name" : "దయచేసి మీ పేరు ఎంటర్ చేయండి",
+      );
+      return;
+    }
+    if (cleanPhone.length !== 10) {
+      appToast.error(
+        lang === "en"
+          ? "Please enter a valid 10-digit mobile number"
+          : "దయచేసి 10 అంకెల సరైన ఫోన్ నంబర్ ఎంటర్ చేయండి",
+      );
+      return;
+    }
+    if (!permRegion.trim()) {
+      appToast.error(
+        lang === "en"
+          ? "Please enter your region / area / village"
+          : "దయచేసి మీ ప్రాంతం / గ్రామం ఎంటర్ చేయండి",
+      );
+      return;
+    }
+
+    setSubmittingPerm(true);
+    try {
+      await createPermissionRequest({
+        name: permName.trim(),
+        phone: cleanPhone,
+        region: permRegion.trim(),
+        serviceType: permService,
+      });
+      appToast.success(
+        lang === "en"
+          ? "Permission request submitted!"
+          : "పర్మిషన్ రిక్వెస్ట్ పంపబడింది!",
+        lang === "en"
+          ? "Our team will call you shortly."
+          : "మా ప్రతినిధి త్వరలో మీకు కాల్ చేస్తారు.",
+      );
+      setPermModalOpen(false);
+      setPermName("");
+      setPermPhone("");
+      setPermRegion("");
+      setPermService("Municipal Permission");
+    } catch {
+      appToast.error(
+        lang === "en"
+          ? "Failed to submit request. Please try again."
+          : "రిక్వెస్ట్ పంపడంలో సమస్య వచ్చింది. మళ్ళీ ప్రయత్నించండి.",
+      );
+    } finally {
+      setSubmittingPerm(false);
+    }
+  };
 
   useEffect(() => {
     fetchSiteSettings()
@@ -399,7 +474,177 @@ export const LandingPageScreen: React.FC = () => {
             </div>
           </div>
         </section>
+
+        {/* Municipal, Gram Panchayat Permissions, LRS & BRS Services */}
+        <section className="rounded-3xl border-2 border-[#F59E0B]/50 bg-gradient-to-br from-[#0F294A] via-[#13325C] to-[#091C34] p-6 text-white shadow-lg sm:p-7">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-2xl space-y-2">
+              <Badge variant="gold" className="px-3 py-1">
+                <Landmark className="size-3.5" />
+                {lang === "en"
+                  ? "Building Permissions & Regularisation"
+                  : "బిల్డింగ్ పర్మిషన్లు & రెగ్యులరైజేషన్ సేవలు"}
+              </Badge>
+              <h3 className="text-xl font-black tracking-tight sm:text-2xl">
+                {lang === "en"
+                  ? "Municipal & Gram Panchayat Permissions, LRS & BRS Services Available"
+                  : "మున్సిపల్, గ్రామ పంచాయతీ పర్మిషన్లు, LRS మరియు BRS సేవలు అందుబాటులో ఉన్నాయి"}
+              </h3>
+              <p className="text-sm text-[#CBD5E1]">
+                {lang === "en"
+                  ? "Hassle-free assistance for house construction approvals, layout regularisation (LRS), and building regularisation (BRS) in Chandur & surrounding areas."
+                  : "చండూరు మరియు పరిసర ప్రాంతాలలో ఇంటి నిర్మాణ అనుమతులు, LRS మరియు BRS సేవలకు పూర్తి సహాయం అందించబడుతుంది."}
+              </p>
+            </div>
+
+            <Button
+              variant="gold"
+              size="lg"
+              className="shrink-0 shadow-lg"
+              onClick={() => setPermModalOpen(true)}
+            >
+              <ShieldCheck className="size-4" />
+              {lang === "en" ? "Request Permission" : "పర్మిషన్ రిక్వెస్ట్ చేయండి"}
+            </Button>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                titleEn: "Municipal Permissions",
+                titleTe: "మున్సిపల్ పర్మిషన్లు",
+                descEn: "New house & commercial building plan approvals.",
+                descTe: "కొత్త ఇల్లు మరియు కమర్షియల్ బిల్డింగ్ ప్లాన్ అనుమతులు.",
+              },
+              {
+                titleEn: "Gram Panchayat Permissions",
+                titleTe: "గ్రామ పంచాయతీ పర్మిషన్లు",
+                descEn: "Village & mandal residential construction approvals.",
+                descTe: "గ్రామ & మండల స్థాయి ఇంటి నిర్మాణ అనుమతులు.",
+              },
+              {
+                titleEn: "LRS Services",
+                titleTe: "LRS సేవలు",
+                descEn: "Layout Regularisation Scheme filing & processing.",
+                descTe: "లేఅవుట్ రెగ్యులరైజేషన్ (LRS) అప్లికేషన్ & ప్రాసెసింగ్.",
+              },
+              {
+                titleEn: "BRS Services",
+                titleTe: "BRS సేవలు",
+                descEn: "Building Regularisation Scheme documentation & support.",
+                descTe: "బిల్డింగ్ రెగ్యులరైజేషన్ (BRS) డాక్యుమెంటేషన్ సహాయం.",
+              },
+            ].map((srv) => (
+              <div
+                key={srv.titleEn}
+                className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-xs"
+              >
+                <div className="mb-1.5 flex items-center gap-2 text-sm font-extrabold text-[#FBBF24]">
+                  <CheckCircle2 className="size-4 shrink-0 text-[#10B981]" />
+                  <span>{lang === "en" ? srv.titleEn : srv.titleTe}</span>
+                </div>
+                <p className="text-xs leading-relaxed text-[#E2E8F0]">
+                  {lang === "en" ? srv.descEn : srv.descTe}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
       </main>
+
+      {/* Request Permission Modal */}
+      <PrimaryModal
+        open={permModalOpen}
+        onOpenChange={setPermModalOpen}
+        title={
+          lang === "en"
+            ? "Request Building Permission / LRS / BRS"
+            : "బిల్డింగ్ పర్మిషన్ / LRS / BRS రిక్వెస్ట్"
+        }
+        description={
+          lang === "en"
+            ? "Enter your details below. Our team will contact you to guide you with the approval process."
+            : "మీ వివరాలు ఎంటర్ చేయండి. మా టీమ్ మీకు కాల్ చేసి పూర్తి వివరాలు తెలియజేస్తారు."
+        }
+        size="md"
+      >
+        <form onSubmit={handlePermissionSubmit} className="space-y-3">
+          <FormInput
+            label={lang === "en" ? "Your Name *" : "మీ పేరు *"}
+            value={permName}
+            onChange={(e) => setPermName(e.target.value)}
+            placeholder={lang === "en" ? "e.g., Ramesh" : "ఉదా: రమేష్"}
+          />
+          <FormInput
+            label={lang === "en" ? "Mobile Number (10 digits) *" : "ఫోన్ నంబర్ (10 అంకెలు) *"}
+            type="tel"
+            maxLength={10}
+            value={permPhone}
+            onChange={(e) => setPermPhone(e.target.value.replace(/\D/g, ""))}
+            placeholder="9848012345"
+          />
+          <FormInput
+            label={lang === "en" ? "Region / Area / Village *" : "ప్రాంతం / ఏరియా / గ్రామం *"}
+            value={permRegion}
+            onChange={(e) => setPermRegion(e.target.value)}
+            placeholder={lang === "en" ? "e.g., Chandur" : "ఉదా: చండూరు"}
+          />
+          <FormDropDown
+            label={lang === "en" ? "Service Required" : "కావాల్సిన సేవ"}
+            value={permService}
+            onValueChange={setPermService}
+            options={[
+              {
+                label:
+                  lang === "en"
+                    ? "Municipal Permission"
+                    : "మున్సిపల్ పర్మిషన్",
+                value: "Municipal Permission",
+              },
+              {
+                label:
+                  lang === "en"
+                    ? "Gram Panchayat Permission"
+                    : "గ్రామ పంచాయతీ పర్మిషన్",
+                value: "Gram Panchayat Permission",
+              },
+              {
+                label: lang === "en" ? "LRS Service" : "LRS సేవ",
+                value: "LRS",
+              },
+              {
+                label: lang === "en" ? "BRS Service" : "BRS సేవ",
+                value: "BRS",
+              },
+              {
+                label:
+                  lang === "en"
+                    ? "Municipal / Gram Panchayat + LRS / BRS"
+                    : "మున్సిపల్ / పంచాయతీ + LRS / BRS",
+                value: "All Permissions & LRS/BRS",
+              },
+            ]}
+          />
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPermModalOpen(false)}
+            >
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" variant="gold" disabled={submittingPerm}>
+              <CheckCircle2 className="size-4" />
+              {submittingPerm
+                ? t.common.loading
+                : lang === "en"
+                  ? "Submit Request"
+                  : "రిక్వెస్ట్ పంపండి"}
+            </Button>
+          </div>
+        </form>
+      </PrimaryModal>
 
       {/* Footer */}
       <footer className="mt-10 border-t-4 border-[#F59E0B] bg-[#091C34] text-[#CBD5E1]">

@@ -52,6 +52,18 @@ export interface Product {
 
 export type BookingStatus = "pending" | "confirmed" | "cancelled";
 
+export type PermissionRequestStatus = "pending" | "contacted" | "completed";
+
+export interface PermissionRequest {
+  id: string;
+  name: string;
+  phone: string;
+  region: string;
+  serviceType: string;
+  status: PermissionRequestStatus;
+  createdAt?: unknown;
+}
+
 export interface Booking {
   id: string;
   billId: string;
