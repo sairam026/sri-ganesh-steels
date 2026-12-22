@@ -11,7 +11,9 @@ import {
   ArrowLeft,
   BarChart3,
   BellRing,
+  Calendar,
   ClipboardList,
+  Home,
   Landmark,
   LogOut,
   Package,
@@ -48,6 +50,11 @@ import { appToast } from "@/shared/utils/helpers/appToast";
 const AdminLoginSection = lazy(
   () => import("@/features/admin/components/AdminLoginSection"),
 );
+const AdminHomeTab = lazy(() =>
+  import("@/features/admin/components/AdminHomeTab").then((m) => ({
+    default: m.AdminHomeTab,
+  })),
+);
 const BookingsTab = lazy(() =>
   import("@/features/admin/components/BookingsTab").then((m) => ({
     default: m.BookingsTab,
@@ -80,6 +87,7 @@ const PermissionsTab = lazy(() =>
 );
 
 type AdminTab =
+  | "home"
   | "new_bookings"
   | "bookings"
   | "permissions"
@@ -98,7 +106,7 @@ export const AdminDashboardScreen: React.FC = () => {
   } = useAuth();
   const { t, lang } = useLanguage();
 
-  const [activeTab, setActiveTab] = useState<AdminTab>("new_bookings");
+  const [activeTab, setActiveTab] = useState<AdminTab>("home");
   const [loadingData, setLoadingData] = useState(false);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -199,15 +207,29 @@ export const AdminDashboardScreen: React.FC = () => {
     (r) => r.status === "pending",
   ).length;
 
+  const todayWithDay = new Date().toLocaleDateString(
+    lang === "te" ? "te-IN" : "en-IN",
+    {
+      weekday: "long",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    },
+  );
+
   return (
     <div className="min-h-screen bg-[#F1F5F9] text-[#0F172A]">
       {/* Admin Header with Mobile Hamburger */}
       <ShopNavbar
         logoUrl={settings.logoUrl || SHOP_IMAGES.logo}
         title={`${displayShopName} — ${t.admin.panelTitle}`}
-        subtitle={`${t.admin.loggedInAs}: ${user?.email ?? ""}`}
+        subtitle={`${t.admin.loggedInAs}: ${user?.email ?? ""} • ${todayWithDay}`}
         desktopActions={
           <>
+            <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#FBBF24]/40 bg-white/10 px-3 py-1.5 text-xs font-bold text-[#FBBF24]">
+              <Calendar className="size-3.5" />
+              {todayWithDay}
+            </span>
             <Button
               variant="outlineLight"
               size="sm"
@@ -228,6 +250,10 @@ export const AdminDashboardScreen: React.FC = () => {
         }
         mobileActions={(closeMenu) => (
           <>
+            <div className="inline-flex items-center gap-2 rounded-xl border border-[#FBBF24]/30 bg-white/10 px-3 py-2 text-xs font-bold text-[#FBBF24]">
+              <Calendar className="size-4" />
+              {todayWithDay}
+            </div>
             <Button
               variant="outlineLight"
               className="w-full justify-start"
@@ -256,6 +282,13 @@ export const AdminDashboardScreen: React.FC = () => {
 
       <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">
         <div className="flex flex-nowrap items-center gap-2 overflow-x-auto rounded-2xl border border-[#CBD5E1] bg-white p-2.5 shadow-sm">
+          <Button
+            variant={activeTab === "home" ? "default" : "ghost"}
+            onClick={() => setActiveTab("home")}
+          >
+            <Home className="size-4" />
+            {lang === "en" ? "Home" : "హోమ్"}
+          </Button>
           <Button
             variant={activeTab === "new_bookings" ? "default" : "ghost"}
             onClick={() => setActiveTab("new_bookings")}
@@ -318,6 +351,14 @@ export const AdminDashboardScreen: React.FC = () => {
           <AppLoader label={t.common.loading} />
         ) : (
           <Suspense fallback={<AppLoader label={t.common.loading} />}>
+            {activeTab === "home" && (
+              <AdminHomeTab
+                transactions={transactions}
+                members={members}
+                settings={settings}
+                onRefresh={loadAllData}
+              />
+            )}
             {activeTab === "new_bookings" && (
               <BookingsTab
                 bookings={pendingBookings}

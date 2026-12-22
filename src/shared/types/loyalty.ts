@@ -9,6 +9,8 @@ export interface Member {
   cycleBags: number; // bags in current 500-bag reward cycle
   rewardsGivenCount: number; // how many 500-bag rewards received
   totalAmount: number;
+  totalPaid?: number;
+  totalDue?: number;
   totalCommission: number; // 8% commission earned by painters
   commissionPaid: number;
   points: number;
@@ -22,8 +24,11 @@ export interface PurchaseTransaction {
   date: string; // YYYY-MM-DD
   createdAt?: number; // epoch ms when entered
   itemSummary: string; // e.g., "50 Cements" or "Asian Paints Buckets"
+  otherItemName?: string; // specific item name when purchaseType is "other"
   bags: number;
   amount: number;
+  paidAmount?: number;
+  dueAmount?: number;
   commissionEarned: number; // 8% of amount for painters
   pointsAdded: number;
 }
@@ -138,6 +143,13 @@ export function getMemberLevel(points: number): {
     return { level: 1, labelTe: "బ్రాంజ్ లెవెల్ (Level 1)", labelEn: "Bronze Level" };
   }
   return { level: 0, labelTe: "స్టార్టర్ మెంబర్", labelEn: "Starter Member" };
+}
+
+export function formatLocalYMD(date: Date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
 export function formatDateWithTime(dateStr: string, createdAt?: number): string {

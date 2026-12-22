@@ -8,8 +8,8 @@ import {
   MapPin,
   MessageCircle,
   Paintbrush,
+  Pencil,
   Phone,
-  PlusCircle,
   Receipt,
   Search,
   Trash2,
@@ -18,7 +18,6 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { FormInput } from "@/shared/components/widgets/inputs/FormInput";
-import { FormDropDown } from "@/shared/components/widgets/dropdown/FormDropDown";
 import { PrimaryModal } from "@/shared/components/widgets/Modal/PrimaryModal";
 import {
   PaginationBar,
@@ -37,13 +36,14 @@ import {
   deleteMember,
   fetchMemberByPhone,
   giveMemberReward,
-  recordCustomerPurchase,
   settlePainterCommission,
+  updateCustomerTransaction,
 } from "@/core/services/shopService";
 import {
   BAGS_FOR_REWARD,
   calculatePainterCommission,
   formatDateWithTime,
+  formatLocalYMD,
   getMemberLevel,
   POINTS_GOAL,
   STAMPS_FOR_REWARD,
@@ -55,6 +55,7 @@ import {
 } from "@/shared/types/loyalty";
 import { openMemberWhatsApp } from "@/shared/utils/helpers/whatsapp";
 import { appToast } from "@/shared/utils/helpers/appToast";
+import { MultiItemBillingForm } from "@/features/admin/components/MultiItemBillingForm";
 
 interface CustomersTabProps {
   members: Member[];
@@ -83,56 +84,94 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
   const [selectedRedemptions, setSelectedRedemptions] = useState<
     RewardRedemption[]
   >([]);
+  const [prefillMember, setPrefillMember] = useState<{
+    member: Member;
+    seq: number;
+  } | null>(null);
 
-  // Record Purchase Form State
-  const [phone, setPhone] = useState("");
-  const [name, setName] = useState("");
-  const [village, setVillage] = useState("");
-  const [role, setRole] = useState<MemberRole>("mason");
-  const [purchaseType, setPurchaseType] = useState<"cement" | "paints" | "other">("cement");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [itemSummary, setItemSummary] = useState("");
-  const [bags, setBags] = useState("0");
-  const [amount, setAmount] = useState("0");
-  const [pointsAdded, setPointsAdded] = useState("0");
-  const [saving, setSaving] = useState(false);
+  // Edit Bill Modal State
+  const [editingTx, setEditingTx] = useState<PurchaseTransaction | null>(null);
+  const [editTxDate, setEditTxDate] = useState("");
+  const [editTxItem, setEditTxItem] = useState("");
+  const [editTxOtherItem, setEditTxOtherItem] = useState("");
+  const [editTxBags, setEditTxBags] = useState("0");
+  const [editTxAmount, setEditTxAmount] = useState("0");
+  const [editTxPaid, setEditTxPaid] = useState("0");
+  const [editTxPoints, setEditTxPoints] = useState("0");
+  const [editTxApplyComm, setEditTxApplyComm] = useState(false);
+  const [savingTxEdit, setSavingTxEdit] = useState(false);
 
-  const matchedMember =
-    phone.length === 10
-      ? members.find((m) => m.phone === phone) ?? null
-      : null;
-
-  const handlePhoneChange = (raw: string) => {
-    const clean = raw.replace(/\D/g, "");
-    setPhone(clean);
-    if (clean.length === 10) {
-      const found = members.find((m) => m.phone === clean);
-      if (found) {
-        setName(found.name);
-        setVillage(found.village);
-        setRole(found.role);
-        if (found.role === "painter") {
-          setPurchaseType("paints");
-          if (!itemSummary || itemSummary === "50 Cements") setItemSummary("Paint Buckets");
-        } else {
-          setPurchaseType("cement");
-          if (!itemSummary || itemSummary === "Paint Buckets") setItemSummary("50 Cements");
-        }
-        appToast.info(
-          lang === "en"
-            ? `Auto-filled details for ${found.name}`
-            : `${found.name} వివరాలు ఆటోమేటిక్‌గా ఫిల్ అయ్యాయి`,
-        );
-      }
-    }
+  const openEditTxModal = (tx: PurchaseTransaction) => {
+    setEditingTx(tx);
+    setEditTxDate(
+      typeof tx.createdAt === "number" && tx.createdAt > 0
+        ? formatLocalYMD(new Date(tx.createdAt))
+        : tx.date,
+    );
+    setEditTxItem(tx.itemSummary);
+    setEditTxOtherItem(tx.otherItemName ?? "");
+    setEditTxBags(String(tx.bags ?? 0));
+    setEditTxAmount(String(tx.amount ?? 0));
+    const existingDue = Math.max(0, tx.dueAmount ?? 0);
+    const existingPaid = Math.max(
+      0,
+      tx.paidAmount ?? Math.max(0, (tx.amount ?? 0) - existingDue),
+    );
+    setEditTxPaid(String(existingPaid));
+    setEditTxPoints(String(tx.pointsAdded ?? 0));
+    setEditTxApplyComm((tx.commissionEarned ?? 0) > 0);
   };
 
-  const previewAmount = Math.max(0, Number(amount) || 0);
-  const effectiveRole = matchedMember?.role ?? role;
-  const previewCommission =
-    effectiveRole === "painter" && purchaseType === "paints"
-      ? calculatePainterCommission(previewAmount)
-      : 0;
+  const handleSaveTxEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedMember || !editingTx) return;
+    if (!editTxDate) {
+      appToast.error(lang === "en" ? "Please select a date" : "దయచేసి తేదీ ఎంచుకోండి");
+      return;
+    }
+    const parsedBags = Math.max(0, Number(editTxBags) || 0);
+    const parsedAmount = Math.max(0, Number(editTxAmount) || 0);
+    const parsedPaid = Math.min(
+      parsedAmount,
+      Math.max(0, Number(editTxPaid) || 0),
+    );
+    const parsedPoints = Math.max(0, Number(editTxPoints) || 0);
+    if (!editTxItem.trim()) {
+      appToast.error(
+        lang === "en" ? "Please enter item details" : "దయచేసి ఐటమ్ వివరాలు ఎంటర్ చేయండి",
+      );
+      return;
+    }
+
+    setSavingTxEdit(true);
+    try {
+      await updateCustomerTransaction({
+        phone: selectedMember.phone,
+        txId: editingTx.id,
+        date: editTxDate,
+        itemSummary: editTxItem.trim(),
+        otherItemName: editTxOtherItem.trim(),
+        bags: parsedBags,
+        amount: parsedAmount,
+        paidAmount: parsedPaid,
+        pointsAdded: parsedPoints,
+        applyPainterCommission: editTxApplyComm,
+      });
+      const updated = await fetchMemberByPhone(selectedMember.phone);
+      setSelectedMember(updated.member);
+      setSelectedTx(updated.transactions);
+      setSelectedRedemptions(updated.redemptions);
+      setEditingTx(null);
+      appToast.success(
+        lang === "en" ? "Bill updated successfully!" : "బిల్ విజయవంతంగా అప్‌డేట్ చేయబడింది!",
+      );
+      onRefresh();
+    } catch {
+      appToast.error("Failed to update bill");
+    } finally {
+      setSavingTxEdit(false);
+    }
+  };
 
   const openMemberHistory = async (targetPhone: string) => {
     const cleanPhone = targetPhone.replace(/\D/g, "");
@@ -157,61 +196,6 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
       appToast.error("Failed to fetch purchase history");
     } finally {
       setSearchingHistory(false);
-    }
-  };
-
-  const handleRecordPurchase = async (sendWhatsApp: boolean) => {
-    const cleanPhone = phone.replace(/\D/g, "");
-    if (cleanPhone.length !== 10) {
-      appToast.error("Enter a valid 10-digit mobile number");
-      return;
-    }
-
-    const numBags = Math.max(0, Number(bags) || 0);
-    const numAmount = Math.max(0, Number(amount) || 0);
-    const numPoints = Math.max(0, Number(pointsAdded) || 0);
-
-    setSaving(true);
-    try {
-      const updated = await recordCustomerPurchase({
-        phone: cleanPhone,
-        name,
-        village,
-        role: effectiveRole,
-        purchaseType,
-        date,
-        itemSummary,
-        bags: numBags,
-        amount: numAmount,
-        pointsAdded: numPoints,
-      });
-      appToast.success(
-        `${updated.name} updated!`,
-        effectiveRole === "painter" &&
-          purchaseType === "paints" &&
-          numAmount > 0
-          ? `8% Commission added: ₹${calculatePainterCommission(numAmount).toLocaleString("en-IN")}`
-          : undefined,
-      );
-      if (sendWhatsApp) {
-        openMemberWhatsApp(
-          updated,
-          settings,
-          numPoints,
-          purchaseType === "cement" ? numBags : 0,
-        );
-      }
-      setActiveSection(updated.role);
-      setPhone("");
-      setName("");
-      setBags("0");
-      setAmount("0");
-      setPointsAdded("0");
-      onRefresh();
-    } catch {
-      appToast.error("Failed to save purchase");
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -318,169 +302,16 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
         </form>
       </div>
 
-      {/* 2. Record Store Purchase Form */}
-      <div className="rounded-2xl border border-[#F59E0B]/50 bg-[#FFFBEB] p-4 sm:p-5">
-        <h3 className="mb-3 flex items-center gap-2 text-base font-extrabold text-[#0F294A]">
-          <PlusCircle className="size-5 text-[#D97706]" />
-          {t.admin.recordPurchaseTitle}
-        </h3>
-
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <FormDropDown
-            label={
-              matchedMember
-                ? `${t.admin.roleLabel} (Locked)`
-                : t.admin.roleLabel
-            }
-            value={effectiveRole}
-            disabled={Boolean(matchedMember)}
-            onValueChange={(v) => {
-              const nextRole = v as MemberRole;
-              setRole(nextRole);
-              if (nextRole === "painter") {
-                setPurchaseType("paints");
-                if (!itemSummary || itemSummary === "50 Cements") setItemSummary("Paint Buckets");
-              } else {
-                setPurchaseType("cement");
-                if (!itemSummary || itemSummary === "Paint Buckets") setItemSummary("50 Cements");
-              }
-            }}
-            options={[
-              { label: t.customer.roleMason, value: "mason" },
-              { label: t.customer.rolePainter, value: "painter" },
-              { label: t.customer.roleCustomer, value: "customer" },
-            ]}
-          />
-          <FormDropDown
-            label={lang === "en" ? "Purchase Item Type" : "కొనుగోలు రకం"}
-            value={purchaseType}
-            onValueChange={(v) => {
-              const nextType = v as "cement" | "paints" | "other";
-              setPurchaseType(nextType);
-              if (nextType === "paints" && (!itemSummary || itemSummary === "50 Cements")) {
-                setItemSummary("Paint Buckets");
-              } else if (nextType === "cement" && (!itemSummary || itemSummary === "Paint Buckets")) {
-                setItemSummary("50 Cements");
-              }
-            }}
-            options={[
-              {
-                label:
-                  lang === "en"
-                    ? "Cement Bags (Adds to 500-Bag Progress)"
-                    : "సిమెంట్ బస్తాలు (500 బస్తాల ప్రోగ్రెస్‌కు జమ)",
-                value: "cement",
-              },
-              {
-                label:
-                  lang === "en"
-                    ? "Paints (8% Painter Commission Only)"
-                    : "పెయింట్స్ (8% పెయింటర్ కమిషన్ మాత్రమే)",
-                value: "paints",
-              },
-              {
-                label:
-                  lang === "en"
-                    ? "Steel / Hardware (No Bag Progress)"
-                    : "స్టీల్ / హార్డ్‌వేర్",
-                value: "other",
-              },
-            ]}
-          />
-          <FormInput
-            label={t.admin.phoneIdLabel}
-            type="tel"
-            maxLength={10}
-            value={phone}
-            onChange={(e) => handlePhoneChange(e.target.value)}
-            placeholder="9848012345"
-            helperText={
-              phone.length === 10
-                ? matchedMember
-                  ? `✓ Existing ${matchedMember.role}: ${matchedMember.name} (${matchedMember.village})`
-                  : lang === "en"
-                    ? "New number — enter Name & Village to register"
-                    : "కొత్త నంబర్ — పేరు & గ్రామం ఎంటర్ చేయండి"
-                : undefined
-            }
-          />
-          <FormInput
-            label={t.admin.nameLabel}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g., Sidhu"
-          />
-          <FormInput
-            label={t.admin.villageLabel}
-            value={village}
-            onChange={(e) => setVillage(e.target.value)}
-            placeholder="Chandur"
-          />
-          <FormInput
-            label={t.admin.dateLabel}
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
-          <FormInput
-            label={t.admin.itemDetailsLabel}
-            value={itemSummary}
-            onChange={(e) => setItemSummary(e.target.value)}
-            placeholder="e.g., 50 Cements / Paint Buckets"
-          />
-          {purchaseType === "cement" && (
-            <FormInput
-              label={t.admin.bagsLabel}
-              type="number"
-              min={0}
-              value={bags}
-              onChange={(e) => setBags(e.target.value)}
-            />
-          )}
-          <FormInput
-            label={t.admin.amountLabel}
-            type="number"
-            min={0}
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-          <FormInput
-            label={t.admin.pointsLabel}
-            type="number"
-            min={0}
-            value={pointsAdded}
-            onChange={(e) => setPointsAdded(e.target.value)}
-          />
-        </div>
-
-        {effectiveRole === "painter" &&
-          purchaseType === "paints" &&
-          previewAmount > 0 && (
-          <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-[#F9A8D4] bg-[#FDF2F8] px-3.5 py-2 text-xs font-extrabold text-[#9D174D]">
-            <Paintbrush className="size-4" />
-            {t.admin.painterCommissionHint(previewCommission)}
-          </div>
-        )}
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button
-            variant="default"
-            disabled={saving}
-            onClick={() => handleRecordPurchase(false)}
-          >
-            <CheckCircle2 className="size-4" />
-            {t.admin.saveOnlyBtn}
-          </Button>
-          <Button
-            variant="success"
-            disabled={saving}
-            onClick={() => handleRecordPurchase(true)}
-          >
-            <MessageCircle className="size-4" />
-            {t.admin.saveWhatsappBtn}
-          </Button>
-        </div>
-      </div>
+      {/* 2. Multi-Item Cement, Steel & Others Billing */}
+      <MultiItemBillingForm
+        members={members}
+        settings={settings}
+        prefillMember={prefillMember}
+        onSaved={(updated) => {
+          setActiveSection(updated.role);
+          onRefresh();
+        }}
+      />
 
       {/* 3. Separate Sections for Masons, Painters, and Normal Customers */}
       <div className="space-y-4">
@@ -586,15 +417,27 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                           </strong>
                         </div>
                         <div className="text-[#D97706]">
-                          Pending:{" "}
+                          Comm. Pending:{" "}
                           <strong>
                             ₹{pendingComm.toLocaleString("en-IN")}
                           </strong>
                         </div>
                         <div>
-                          Paid:{" "}
+                          Comm. Paid:{" "}
                           <strong>
                             ₹{m.commissionPaid.toLocaleString("en-IN")}
+                          </strong>
+                        </div>
+                        <div className="text-[#059669]">
+                          Bill Paid:{" "}
+                          <strong>
+                            ₹{(m.totalPaid ?? m.totalAmount).toLocaleString("en-IN")}
+                          </strong>
+                        </div>
+                        <div className={(m.totalDue ?? 0) > 0 ? "text-[#DC2626]" : "text-[#64748B]"}>
+                          Bill Due:{" "}
+                          <strong>
+                            ₹{(m.totalDue ?? 0).toLocaleString("en-IN")}
                           </strong>
                         </div>
                       </div>
@@ -611,6 +454,18 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                         </div>
                         <div>
                           Rewards Given: <strong>{m.rewardsGivenCount}</strong>
+                        </div>
+                        <div className="text-[#059669]">
+                          Paid:{" "}
+                          <strong>
+                            ₹{(m.totalPaid ?? m.totalAmount).toLocaleString("en-IN")}
+                          </strong>
+                        </div>
+                        <div className={(m.totalDue ?? 0) > 0 ? "text-[#DC2626]" : "text-[#64748B]"}>
+                          Due:{" "}
+                          <strong>
+                            ₹{(m.totalDue ?? 0).toLocaleString("en-IN")}
+                          </strong>
                         </div>
                       </div>
                     )}
@@ -643,10 +498,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                       size="sm"
                       variant="outline"
                       onClick={() => {
-                        setPhone(m.phone);
-                        setName(m.name);
-                        setVillage(m.village);
-                        setRole(m.role);
+                        setPrefillMember({ member: m, seq: Date.now() });
                         window.scrollTo({ top: 0, behavior: "smooth" });
                       }}
                     >
@@ -725,6 +577,18 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                 <strong className="mt-0.5 block text-base text-[#0F294A]">
                   ₹{selectedMember.totalAmount.toLocaleString("en-IN")}
                 </strong>
+                <span className="mt-0.5 block text-[11px] font-semibold text-[#059669]">
+                  Paid: ₹{(selectedMember.totalPaid ?? selectedMember.totalAmount).toLocaleString("en-IN")}
+                </span>
+                <span
+                  className={`block text-[11px] font-semibold ${
+                    (selectedMember.totalDue ?? 0) > 0
+                      ? "text-[#DC2626]"
+                      : "text-[#64748B]"
+                  }`}
+                >
+                  Due: ₹{(selectedMember.totalDue ?? 0).toLocaleString("en-IN")}
+                </span>
               </div>
               <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs">
                 <span className="text-[#64748B]">Total Bags / Stamps</span>
@@ -774,24 +638,49 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                     <TableRow>
                       <TableHead>{t.customer.colDate}</TableHead>
                       <TableHead>{t.customer.colItem}</TableHead>
+                      <TableHead>
+                        {lang === "en" ? "Other Item" : "ఇతర ఐటమ్"}
+                      </TableHead>
                       <TableHead>{t.customer.colBags}</TableHead>
                       <TableHead>{t.customer.colAmount}</TableHead>
+                      <TableHead>{lang === "en" ? "Paid" : "చెల్లించినది"}</TableHead>
+                      <TableHead>{lang === "en" ? "Due" : "బాకీ"}</TableHead>
                       {selectedMember.role === "painter" && (
                         <TableHead>{t.customer.colCommission}</TableHead>
                       )}
                       <TableHead>{t.customer.colPoints}</TableHead>
+                      <TableHead>{lang === "en" ? "Edit" : "ఎడిట్"}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {pagedSelectedTx.map((tx) => (
+                    {pagedSelectedTx.map((tx) => {
+                      const txDue = Math.max(0, tx.dueAmount ?? 0);
+                      const txPaid = Math.max(
+                        0,
+                        tx.paidAmount ?? Math.max(0, tx.amount - txDue),
+                      );
+                      return (
                       <TableRow key={tx.id}>
                         <TableCell className="whitespace-nowrap">
                           {formatDateWithTime(tx.date, tx.createdAt)}
                         </TableCell>
                         <TableCell>{tx.itemSummary}</TableCell>
+                        <TableCell className="text-[#475569]">
+                          {tx.otherItemName || "—"}
+                        </TableCell>
                         <TableCell>{tx.bags}</TableCell>
                         <TableCell>
                           ₹{tx.amount.toLocaleString("en-IN")}
+                        </TableCell>
+                        <TableCell className="font-semibold text-[#059669]">
+                          ₹{txPaid.toLocaleString("en-IN")}
+                        </TableCell>
+                        <TableCell
+                          className={`font-semibold ${
+                            txDue > 0 ? "text-[#DC2626]" : "text-[#64748B]"
+                          }`}
+                        >
+                          ₹{txDue.toLocaleString("en-IN")}
                         </TableCell>
                         {selectedMember.role === "painter" && (
                           <TableCell className="font-bold text-[#DB2777]">
@@ -802,8 +691,20 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                         <TableCell className="font-bold text-[#10B981]">
                           +{tx.pointsAdded}
                         </TableCell>
+                        <TableCell>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            title={lang === "en" ? "Edit Bill" : "బిల్ ఎడిట్"}
+                            onClick={() => openEditTxModal(tx)}
+                          >
+                            <Pencil className="size-3.5" />
+                          </Button>
+                        </TableCell>
                       </TableRow>
-                    ))}
+                      );
+                    })}
                   </TableBody>
                 </Table>
                 <PaginationBar
@@ -832,6 +733,135 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
             )}
           </div>
         )}
+      </PrimaryModal>
+
+      {/* Edit Bill Modal */}
+      <PrimaryModal
+        open={Boolean(editingTx)}
+        onOpenChange={(open) => {
+          if (!open) setEditingTx(null);
+        }}
+        title={lang === "en" ? "Edit Customer Bill" : "కస్టమర్ బిల్ ఎడిట్"}
+        description={
+          selectedMember
+            ? `${selectedMember.name} (${selectedMember.phone})`
+            : ""
+        }
+        size="md"
+      >
+        <form onSubmit={handleSaveTxEdit} className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormInput
+              label={t.customer.colDate}
+              type="date"
+              value={editTxDate}
+              onChange={(e) => setEditTxDate(e.target.value)}
+            />
+            <FormInput
+              label={t.customer.colItem}
+              value={editTxItem}
+              onChange={(e) => setEditTxItem(e.target.value)}
+              placeholder="e.g., 50 Cements"
+            />
+          </div>
+          {(Boolean(editingTx?.otherItemName) || Boolean(editTxOtherItem)) && (
+            <FormInput
+              label={
+                lang === "en" ? "Item Name (Others)" : "ఐటమ్ పేరు (ఇతరాలు)"
+              }
+              value={editTxOtherItem}
+              onChange={(e) => setEditTxOtherItem(e.target.value)}
+              placeholder="e.g., Binding Wire, Nails"
+            />
+          )}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <FormInput
+              label={t.customer.colBags}
+              type="number"
+              min={0}
+              value={editTxBags}
+              onChange={(e) => setEditTxBags(e.target.value)}
+            />
+            <FormInput
+              label={t.customer.colAmount}
+              type="number"
+              min={0}
+              value={editTxAmount}
+              onChange={(e) => setEditTxAmount(e.target.value)}
+            />
+            <FormInput
+              label={t.customer.colPoints}
+              type="number"
+              min={0}
+              value={editTxPoints}
+              onChange={(e) => setEditTxPoints(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormInput
+              label={lang === "en" ? "Paid (₹)" : "చెల్లించినది (₹)"}
+              type="number"
+              min={0}
+              max={Math.max(0, Number(editTxAmount) || 0)}
+              value={editTxPaid}
+              onChange={(e) => setEditTxPaid(e.target.value)}
+            />
+            <FormInput
+              label={lang === "en" ? "Due (₹)" : "బాకీ (₹)"}
+              type="number"
+              readOnly
+              value={String(
+                Math.max(
+                  0,
+                  (Number(editTxAmount) || 0) -
+                    Math.min(
+                      Math.max(0, Number(editTxAmount) || 0),
+                      Math.max(0, Number(editTxPaid) || 0),
+                    ),
+                ),
+              )}
+              className="bg-[#F8FAFC] font-bold text-[#DC2626]"
+            />
+          </div>
+
+          {selectedMember?.role === "painter" && (
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-[#FCE7F3] bg-[#FDF2F8] px-3 py-2 text-xs font-bold text-[#9D174D]">
+              <input
+                type="checkbox"
+                checked={editTxApplyComm}
+                onChange={(e) => setEditTxApplyComm(e.target.checked)}
+                className="size-4 accent-[#DB2777]"
+              />
+              <span>
+                {lang === "en"
+                  ? `Apply 8% Painter Commission (₹${calculatePainterCommission(
+                      Number(editTxAmount) || 0,
+                    ).toLocaleString("en-IN")})`
+                  : `8% పెయింటర్ కమిషన్ జతచేయండి (₹${calculatePainterCommission(
+                      Number(editTxAmount) || 0,
+                    ).toLocaleString("en-IN")})`}
+              </span>
+            </label>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEditingTx(null)}
+            >
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" variant="gold" disabled={savingTxEdit}>
+              <CheckCircle2 className="size-4" />
+              {savingTxEdit
+                ? t.common.loading
+                : lang === "en"
+                  ? "Update Bill"
+                  : "బిల్ అప్‌డేట్ చేయండి"}
+            </Button>
+          </div>
+        </form>
       </PrimaryModal>
     </div>
   );

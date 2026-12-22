@@ -264,8 +264,11 @@ export const CustomerProfileSection: React.FC<CustomerProfileSectionProps> = ({
                 <TableRow>
                   <TableHead>{t.customer.colDate}</TableHead>
                   <TableHead>{t.customer.colItem}</TableHead>
+                  <TableHead>{lang === "en" ? "Other Item" : "ఇతర ఐటమ్"}</TableHead>
                   <TableHead>{t.customer.colBags}</TableHead>
                   <TableHead>{t.customer.colAmount}</TableHead>
+                  <TableHead>{lang === "en" ? "Paid" : "చెల్లించినది"}</TableHead>
+                  <TableHead>{lang === "en" ? "Due" : "బాకీ"}</TableHead>
                   {member.role === "painter" && (
                     <TableHead>{t.customer.colCommission}</TableHead>
                   )}
@@ -273,14 +276,33 @@ export const CustomerProfileSection: React.FC<CustomerProfileSectionProps> = ({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {pagedTransactions.map((tx) => (
+                {pagedTransactions.map((tx) => {
+                  const txDue = Math.max(0, tx.dueAmount ?? 0);
+                  const txPaid = Math.max(
+                    0,
+                    tx.paidAmount ?? Math.max(0, tx.amount - txDue),
+                  );
+                  return (
                   <TableRow key={tx.id}>
                     <TableCell className="whitespace-nowrap">
                       {formatDateWithTime(tx.date, tx.createdAt)}
                     </TableCell>
                     <TableCell>{tx.itemSummary}</TableCell>
+                    <TableCell className="text-[#475569]">
+                      {tx.otherItemName || "—"}
+                    </TableCell>
                     <TableCell>{tx.bags}</TableCell>
                     <TableCell>₹{tx.amount.toLocaleString("en-IN")}</TableCell>
+                    <TableCell className="font-semibold text-[#059669]">
+                      ₹{txPaid.toLocaleString("en-IN")}
+                    </TableCell>
+                    <TableCell
+                      className={`font-semibold ${
+                        txDue > 0 ? "text-[#DC2626]" : "text-[#64748B]"
+                      }`}
+                    >
+                      ₹{txDue.toLocaleString("en-IN")}
+                    </TableCell>
                     {member.role === "painter" && (
                       <TableCell className="font-bold text-[#DB2777]">
                         +₹{(tx.commissionEarned ?? 0).toLocaleString("en-IN")}
@@ -290,7 +312,8 @@ export const CustomerProfileSection: React.FC<CustomerProfileSectionProps> = ({
                       +{tx.pointsAdded}
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
             <PaginationBar

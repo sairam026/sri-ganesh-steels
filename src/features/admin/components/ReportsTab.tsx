@@ -7,6 +7,7 @@ import {
   Package,
   Paintbrush,
   Receipt,
+  X,
 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
@@ -25,7 +26,11 @@ import {
 } from "@/shared/components/ui/table";
 import { useLanguage } from "@/core/context/LanguageContext";
 import type { MemberTransactionRow } from "@/core/services/shopService";
-import { formatDateWithTime, type MemberRole } from "@/shared/types/loyalty";
+import {
+  formatDateWithTime,
+  formatLocalYMD,
+  type MemberRole,
+} from "@/shared/types/loyalty";
 import { appToast } from "@/shared/utils/helpers/appToast";
 import {
   exportSalesReportCsv,
@@ -34,11 +39,11 @@ import {
 
 type ReportPeriod = "today" | "7days" | "30days" | "lifetime";
 
-function formatLocalYMD(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+function getTransactionLocalYMD(tx: MemberTransactionRow): string {
+  if (typeof tx.createdAt === "number" && tx.createdAt > 0) {
+    return formatLocalYMD(new Date(tx.createdAt));
+  }
+  return tx.date;
 }
 
 interface ReportsTabProps {
@@ -48,10 +53,19 @@ interface ReportsTabProps {
 export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
   const { t, lang } = useLanguage();
   const [period, setPeriod] = useState<ReportPeriod>("today");
+  const [selectedDate, setSelectedDate] = useState("");
   const [roleFilter, setRoleFilter] = useState<"all" | MemberRole>("all");
   const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
+    if (selectedDate) {
+      return transactions.filter(
+        (tx) =>
+          (roleFilter === "all" || tx.memberRole === roleFilter) &&
+          getTransactionLocalYMD(tx) === selectedDate,
+      );
+    }
+
     if (period === "lifetime") {
       return transactions.filter(
         (tx) => roleFilter === "all" || tx.memberRole === roleFilter,
@@ -65,30 +79,40 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
     start.setDate(now.getDate() - daysBack);
     const startStr = formatLocalYMD(start);
 
-    return transactions.filter(
-      (tx) =>
-        (roleFilter === "all" || tx.memberRole === roleFilter) &&
-        tx.date >= startStr &&
-        tx.date <= todayStr,
-    );
-  }, [transactions, period, roleFilter]);
+    return transactions.filter((tx) => {
+      if (roleFilter !== "all" && tx.memberRole !== roleFilter) return false;
+      const txDay = getTransactionLocalYMD(tx);
+      return txDay >= startStr && txDay <= todayStr;
+    });
+  }, [transactions, period, selectedDate, roleFilter]);
 
   const summary = useMemo(() => {
     return filtered.reduce(
       (acc, tx) => {
+        const txDue = Math.max(0, tx.dueAmount ?? 0);
+        const txPaid = Math.max(
+          0,
+          tx.paidAmount ?? Math.max(0, tx.amount - txDue),
+        );
         acc.amount += tx.amount;
+        acc.paid += txPaid;
+        acc.due += txDue;
         acc.bags += tx.bags;
         acc.commission += tx.commissionEarned ?? 0;
         return acc;
       },
-      { amount: 0, bags: 0, commission: 0 },
+      { amount: 0, paid: 0, due: 0, bags: 0, commission: 0 },
     );
   }, [filtered]);
 
   const { pagedItems, totalPages, safePage } = paginateItems(filtered, page, 10);
 
-  const periodLabel =
-    period === "today"
+  const canExport = Boolean(selectedDate) || period !== "lifetime";
+
+  const periodSlug = selectedDate ? selectedDate : period;
+  const periodLabel = selectedDate
+    ? selectedDate
+    : period === "today"
       ? t.admin.periodToday
       : period === "7days"
         ? t.admin.period7Days
@@ -110,11 +134,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
           : t.admin.sectionCustomers;
 
   const handleDownloadCsv = () => {
-    if (period === "lifetime" || filtered.length === 0) return;
+    if (!canExport || filtered.length === 0) return;
     exportSalesReportCsv({
       rows: filtered,
       summary,
-      periodSlug: period,
+      periodSlug,
       periodLabel,
       roleSlug: roleFilter,
       roleLabel,
@@ -125,11 +149,11 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
   };
 
   const handleDownloadPdf = () => {
-    if (period === "lifetime" || filtered.length === 0) return;
+    if (!canExport || filtered.length === 0) return;
     const opened = exportSalesReportPdf({
       rows: filtered,
       summary,
-      periodSlug: period,
+      periodSlug,
       periodLabel,
       roleSlug: roleFilter,
       roleLabel,
@@ -172,8 +196,9 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
           />
           <Button
             size="sm"
-            variant={period === "today" ? "default" : "outline"}
+            variant={!selectedDate && period === "today" ? "default" : "outline"}
             onClick={() => {
+              setSelectedDate("");
               setPeriod("today");
               setPage(1);
             }}
@@ -182,8 +207,9 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
           </Button>
           <Button
             size="sm"
-            variant={period === "7days" ? "default" : "outline"}
+            variant={!selectedDate && period === "7days" ? "default" : "outline"}
             onClick={() => {
+              setSelectedDate("");
               setPeriod("7days");
               setPage(1);
             }}
@@ -192,8 +218,9 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
           </Button>
           <Button
             size="sm"
-            variant={period === "30days" ? "default" : "outline"}
+            variant={!selectedDate && period === "30days" ? "default" : "outline"}
             onClick={() => {
+              setSelectedDate("");
               setPeriod("30days");
               setPage(1);
             }}
@@ -202,15 +229,41 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
           </Button>
           <Button
             size="sm"
-            variant={period === "lifetime" ? "default" : "outline"}
+            variant={!selectedDate && period === "lifetime" ? "default" : "outline"}
             onClick={() => {
+              setSelectedDate("");
               setPeriod("lifetime");
               setPage(1);
             }}
           >
             {lang === "en" ? "Lifetime" : "లైఫ్‌టైమ్ (అన్నీ)"}
           </Button>
-          {period !== "lifetime" && (
+          <div className="flex items-center gap-1 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-1">
+            <input
+              type="date"
+              aria-label={lang === "en" ? "Filter by date" : "తేదీ ప్రకారం చూడండి"}
+              value={selectedDate}
+              onChange={(e) => {
+                setSelectedDate(e.target.value);
+                setPage(1);
+              }}
+              className="bg-transparent text-xs font-bold text-[#0F294A] focus:outline-none"
+            />
+            {selectedDate && (
+              <button
+                type="button"
+                title={lang === "en" ? "Clear date" : "తేదీ క్లియర్ చేయండి"}
+                onClick={() => {
+                  setSelectedDate("");
+                  setPage(1);
+                }}
+                className="rounded-md p-0.5 text-[#64748B] hover:bg-[#E2E8F0] hover:text-[#0F294A]"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+          {canExport && (
             <>
               <Button
                 size="sm"
@@ -245,6 +298,20 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
           <strong className="mt-1 block text-xl font-black text-[#0F294A]">
             ₹{summary.amount.toLocaleString("en-IN")}
           </strong>
+          <div className="mt-1 flex flex-wrap gap-x-2 text-[11px] font-bold">
+            <span className="text-[#059669]">
+              {lang === "en" ? "Paid" : "చెల్లింపు"}: ₹
+              {summary.paid.toLocaleString("en-IN")}
+            </span>
+            <span
+              className={
+                summary.due > 0 ? "text-[#DC2626]" : "text-[#64748B]"
+              }
+            >
+              {lang === "en" ? "Due" : "బాకీ"}: ₹
+              {summary.due.toLocaleString("en-IN")}
+            </span>
+          </div>
         </div>
 
         <div className="rounded-2xl border border-[#CBD5E1] bg-white p-4 shadow-sm">
@@ -293,13 +360,22 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
                   <TableHead>{t.admin.nameLabel.replace(" *", "")}</TableHead>
                   <TableHead>{t.admin.roleLabel}</TableHead>
                   <TableHead>{t.customer.colItem}</TableHead>
+                  <TableHead>{lang === "en" ? "Other Item" : "ఇతర ఐటమ్"}</TableHead>
                   <TableHead>{t.customer.colBags}</TableHead>
                   <TableHead>{t.customer.colAmount}</TableHead>
+                  <TableHead>{lang === "en" ? "Paid" : "చెల్లించినది"}</TableHead>
+                  <TableHead>{lang === "en" ? "Due" : "బాకీ"}</TableHead>
                   <TableHead>{t.customer.colCommission}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {pagedItems.map((tx) => (
+                {pagedItems.map((tx) => {
+                  const txDue = Math.max(0, tx.dueAmount ?? 0);
+                  const txPaid = Math.max(
+                    0,
+                    tx.paidAmount ?? Math.max(0, tx.amount - txDue),
+                  );
+                  return (
                   <TableRow key={`${tx.memberPhone}-${tx.id}`}>
                     <TableCell className="whitespace-nowrap">
                       {formatDateWithTime(tx.date, tx.createdAt)}
@@ -326,9 +402,22 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
                       </Badge>
                     </TableCell>
                     <TableCell>{tx.itemSummary}</TableCell>
+                    <TableCell className="text-[#475569]">
+                      {tx.otherItemName || "—"}
+                    </TableCell>
                     <TableCell>{tx.bags}</TableCell>
                     <TableCell className="font-bold text-[#0F294A]">
                       ₹{tx.amount.toLocaleString("en-IN")}
+                    </TableCell>
+                    <TableCell className="font-semibold text-[#059669]">
+                      ₹{txPaid.toLocaleString("en-IN")}
+                    </TableCell>
+                    <TableCell
+                      className={`font-semibold ${
+                        txDue > 0 ? "text-[#DC2626]" : "text-[#64748B]"
+                      }`}
+                    >
+                      ₹{txDue.toLocaleString("en-IN")}
                     </TableCell>
                     <TableCell className="font-bold text-[#DB2777]">
                       {tx.commissionEarned > 0
@@ -336,7 +425,8 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
                         : "—"}
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
             <PaginationBar

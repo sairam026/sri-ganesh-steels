@@ -14,6 +14,7 @@ import {
   calculatePainterCommission,
   calculateStamps,
   DEFAULT_SITE_SETTINGS,
+  formatLocalYMD,
   generateBillId,
   type Booking,
   type BookingStatus,
@@ -185,11 +186,18 @@ function normalizeMember(node: StoredMemberNode): Member {
   const rewardsGivenCount = node.rewardsGivenCount ?? 0;
   const cycleBags =
     node.cycleBags ?? Math.max(0, totalBags - rewardsGivenCount * 500);
+  const totalDue = Math.max(0, node.totalDue ?? 0);
+  const totalPaid = Math.max(
+    0,
+    node.totalPaid ?? Math.max(0, (node.totalAmount ?? 0) - totalDue),
+  );
 
   return {
     ...node,
     totalBags,
     cycleBags,
+    totalPaid,
+    totalDue,
     rewardsGivenCount,
     totalAmount: node.totalAmount ?? 0,
     totalCommission: node.totalCommission ?? 0,
@@ -312,16 +320,30 @@ export async function recordCustomerPurchase(params: {
   name: string;
   village: string;
   role: MemberRole;
-  purchaseType?: "cement" | "paints" | "other";
+  purchaseType?: "cement" | "paints" | "steel" | "other";
   date: string;
   itemSummary: string;
+  otherItemName?: string;
   bags: number;
   amount: number;
+  paintAmount?: number;
+  paidAmount?: number;
   pointsAdded: number;
 }): Promise<Member> {
   const cleanPhone = params.phone.replace(/\D/g, "");
   const memberRef = ref(rtdb, `members/${cleanPhone}`);
   const purchaseType = params.purchaseType ?? (params.role === "painter" ? "paints" : "cement");
+  const paid = Math.min(
+    params.amount,
+    Math.max(0, params.paidAmount ?? params.amount),
+  );
+  const due = Math.max(0, params.amount - paid);
+  const commissionableAmount =
+    params.paintAmount !== undefined
+      ? Math.max(0, params.paintAmount)
+      : purchaseType === "paints"
+        ? params.amount
+        : 0;
 
   const result = await runTransaction(memberRef, (current) => {
     const prev = (current as StoredMemberNode | null) ?? null;
@@ -331,18 +353,28 @@ export async function recordCustomerPurchase(params: {
     const prevCycleBags =
       prev?.cycleBags ??
       Math.max(0, (prev?.totalBags ?? 0) - prevRewards * 500);
+    const prevDue = Math.max(0, prev?.totalDue ?? 0);
+    const prevPaid = Math.max(
+      0,
+      prev?.totalPaid ?? Math.max(0, (prev?.totalAmount ?? 0) - prevDue),
+    );
 
     // Only cement bag purchases increase the bags count & 500-bag progress bar
-    const bagsToCredit = purchaseType === "cement" ? params.bags : 0;
+    const bagsToCredit =
+      purchaseType === "cement" || params.paintAmount !== undefined
+        ? params.bags
+        : 0;
     // Only paint purchases by a registered painter earn 8% commission
     const commissionEarned =
-      effectiveRole === "painter" && purchaseType === "paints"
-        ? calculatePainterCommission(params.amount)
+      effectiveRole === "painter" && commissionableAmount > 0
+        ? calculatePainterCommission(commissionableAmount)
         : 0;
 
     const newBags = (prev?.totalBags ?? 0) + bagsToCredit;
     const newCycleBags = prevCycleBags + bagsToCredit;
     const newAmount = (prev?.totalAmount ?? 0) + params.amount;
+    const newPaid = prevPaid + paid;
+    const newDue = prevDue + due;
     const newPoints = (prev?.points ?? 0) + params.pointsAdded;
     const newCommission = (prev?.totalCommission ?? 0) + commissionEarned;
 
@@ -356,6 +388,8 @@ export async function recordCustomerPurchase(params: {
       cycleBags: newCycleBags,
       rewardsGivenCount: prevRewards,
       totalAmount: newAmount,
+      totalPaid: newPaid,
+      totalDue: newDue,
       totalCommission: newCommission,
       commissionPaid: prev?.commissionPaid ?? 0,
       points: newPoints,
@@ -367,27 +401,154 @@ export async function recordCustomerPurchase(params: {
 
   const saved = result.snapshot.val() as StoredMemberNode;
   const effectiveRole = saved.role;
-  const bagsToCredit = purchaseType === "cement" ? params.bags : 0;
+  const bagsToCredit =
+    purchaseType === "cement" || params.paintAmount !== undefined
+      ? params.bags
+      : 0;
   const commissionEarned =
-    effectiveRole === "painter" && purchaseType === "paints"
-      ? calculatePainterCommission(params.amount)
+    effectiveRole === "painter" && commissionableAmount > 0
+      ? calculatePainterCommission(commissionableAmount)
       : 0;
 
   if (params.bags > 0 || params.amount > 0 || params.pointsAdded > 0) {
     const txRef = push(ref(rtdb, `members/${cleanPhone}/transactions`));
+    const trimmedOther = params.otherItemName?.trim() || "";
     await set(txRef, {
       date: params.date,
       createdAt: Date.now(),
       itemSummary:
         params.itemSummary.trim() ||
+        trimmedOther ||
         (purchaseType === "paints" ? "Paint Buckets" : `${params.bags} Bags`),
+      ...(trimmedOther ? { otherItemName: trimmedOther } : {}),
       bags: bagsToCredit,
       amount: params.amount,
+      paidAmount: paid,
+      dueAmount: due,
       commissionEarned,
       pointsAdded: params.pointsAdded,
     });
   }
 
+  const { transactions: _t, redemptions: _r, ...member } = saved;
+  return normalizeMember(member);
+}
+
+export async function updateCustomerTransaction(params: {
+  phone: string;
+  txId: string;
+  date: string;
+  itemSummary: string;
+  otherItemName?: string;
+  bags: number;
+  amount: number;
+  paidAmount?: number;
+  pointsAdded: number;
+  applyPainterCommission: boolean;
+}): Promise<Member> {
+  const cleanPhone = params.phone.replace(/\D/g, "");
+  const memberRef = ref(rtdb, `members/${cleanPhone}`);
+
+  const result = await runTransaction(memberRef, (current) => {
+    if (!current) return current;
+    const prev = current as StoredMemberNode;
+    const existingTx = prev.transactions?.[params.txId];
+    if (!existingTx) return prev;
+
+    const oldBags = existingTx.bags ?? 0;
+    const oldAmount = existingTx.amount ?? 0;
+    const oldDue = Math.max(0, existingTx.dueAmount ?? 0);
+    const oldPaid = Math.max(
+      0,
+      existingTx.paidAmount ?? Math.max(0, oldAmount - oldDue),
+    );
+    const oldPoints = existingTx.pointsAdded ?? 0;
+    const oldCommission = existingTx.commissionEarned ?? 0;
+
+    const newBags = Math.max(0, params.bags);
+    const newAmount = Math.max(0, params.amount);
+    const newPaid = Math.min(
+      newAmount,
+      Math.max(0, params.paidAmount ?? newAmount),
+    );
+    const newDue = Math.max(0, newAmount - newPaid);
+    const newPoints = Math.max(0, params.pointsAdded);
+    const newCommission =
+      prev.role === "painter" && params.applyPainterCommission
+        ? calculatePainterCommission(newAmount)
+        : 0;
+
+    const bagsDelta = newBags - oldBags;
+    const amountDelta = newAmount - oldAmount;
+    const paidDelta = newPaid - oldPaid;
+    const dueDelta = newDue - oldDue;
+    const pointsDelta = newPoints - oldPoints;
+    const commDelta = newCommission - oldCommission;
+
+    const prevRewards = prev.rewardsGivenCount ?? 0;
+    const prevCycleBags =
+      prev.cycleBags ?? Math.max(0, (prev.totalBags ?? 0) - prevRewards * 500);
+    const prevTotalDue = Math.max(0, prev.totalDue ?? 0);
+    const prevTotalPaid = Math.max(
+      0,
+      prev.totalPaid ?? Math.max(0, (prev.totalAmount ?? 0) - prevTotalDue),
+    );
+
+    const nextTotalBags = Math.max(0, (prev.totalBags ?? 0) + bagsDelta);
+    const nextCycleBags = Math.max(0, prevCycleBags + bagsDelta);
+    const nextTotalAmount = Math.max(0, (prev.totalAmount ?? 0) + amountDelta);
+    const nextTotalPaid = Math.max(0, prevTotalPaid + paidDelta);
+    const nextTotalDue = Math.max(0, prevTotalDue + dueDelta);
+    const nextPoints = Math.max(0, (prev.points ?? 0) + pointsDelta);
+    const nextTotalCommission = Math.max(
+      0,
+      (prev.totalCommission ?? 0) + commDelta,
+    );
+
+    // Keep original createdAt if date is unchanged; otherwise align createdAt to the edited date
+    const nextCreatedAt =
+      params.date === existingTx.date &&
+      typeof existingTx.createdAt === "number" &&
+      existingTx.createdAt > 0
+        ? existingTx.createdAt
+        : new Date(`${params.date}T12:00:00`).getTime();
+
+    const trimmedOther = params.otherItemName?.trim() || "";
+
+    return {
+      ...prev,
+      totalBags: nextTotalBags,
+      cycleBags: nextCycleBags,
+      totalAmount: nextTotalAmount,
+      totalPaid: nextTotalPaid,
+      totalDue: nextTotalDue,
+      totalCommission: nextTotalCommission,
+      points: nextPoints,
+      stamps: calculateStamps(nextCycleBags),
+      updatedAt: Date.now(),
+      transactions: {
+        ...(prev.transactions ?? {}),
+        [params.txId]: {
+          ...existingTx,
+          date: params.date,
+          createdAt: nextCreatedAt,
+          itemSummary: params.itemSummary.trim() || existingTx.itemSummary,
+          otherItemName: trimmedOther || existingTx.otherItemName || "",
+          bags: newBags,
+          amount: newAmount,
+          paidAmount: newPaid,
+          dueAmount: newDue,
+          commissionEarned: newCommission,
+          pointsAdded: newPoints,
+        },
+      },
+    };
+  });
+
+  const saved = result.snapshot.val() as StoredMemberNode | null;
+  if (!saved) {
+    throw new Error("Member record not found");
+  }
   const { transactions: _t, redemptions: _r, ...member } = saved;
   return normalizeMember(member);
 }
@@ -411,7 +572,7 @@ export async function settlePainterCommission(
 
   const redemptionRef = push(ref(rtdb, `members/${cleanPhone}/redemptions`));
   await set(redemptionRef, {
-    redeemedAt: new Date().toISOString().slice(0, 10),
+    redeemedAt: formatLocalYMD(),
     rewardLabel: `8% Painter Commission Paid: ₹${amountToPay.toLocaleString("en-IN")}`,
     pointsDeducted: 0,
   });
@@ -442,7 +603,7 @@ export async function giveMemberReward(phone: string): Promise<void> {
 
   const redemptionRef = push(ref(rtdb, `members/${cleanPhone}/redemptions`));
   await set(redemptionRef, {
-    redeemedAt: new Date().toISOString().slice(0, 10),
+    redeemedAt: formatLocalYMD(),
     rewardLabel: "Reward Given (500 Cement Bags Completed)",
     pointsDeducted: 0,
   });

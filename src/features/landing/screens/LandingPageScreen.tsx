@@ -59,7 +59,9 @@ export const LandingPageScreen: React.FC = () => {
     const cleanPhone = permPhone.replace(/\D/g, "");
     if (!permName.trim()) {
       appToast.error(
-        lang === "en" ? "Please enter your name" : "దయచేసి మీ పేరు ఎంటర్ చేయండి",
+        lang === "en"
+          ? "Please enter your name"
+          : "దయచేసి మీ పేరు ఎంటర్ చేయండి",
       );
       return;
     }
@@ -256,21 +258,27 @@ export const LandingPageScreen: React.FC = () => {
               <strong className="block text-base text-[#FBBF24]">
                 {t.landing.m50}
               </strong>
-              <span className="text-xs text-[#F8FAFC]">{t.landing.m50Label}</span>
+              <span className="text-xs text-[#F8FAFC]">
+                {t.landing.m50Label}
+              </span>
             </div>
             <div className="rounded-xl border border-white/15 bg-white/10 p-3.5 text-center backdrop-blur-xs">
               <Medal className="mx-auto mb-1 size-4 text-[#FBBF24]" />
               <strong className="block text-base text-[#FBBF24]">
                 {t.landing.m100}
               </strong>
-              <span className="text-xs text-[#F8FAFC]">{t.landing.m100Label}</span>
+              <span className="text-xs text-[#F8FAFC]">
+                {t.landing.m100Label}
+              </span>
             </div>
             <div className="rounded-xl border border-white/15 bg-white/10 p-3.5 text-center backdrop-blur-xs">
               <Crown className="mx-auto mb-1 size-4 text-[#FBBF24]" />
               <strong className="block text-base text-[#FBBF24]">
                 {t.landing.m150}
               </strong>
-              <span className="text-xs text-[#F8FAFC]">{t.landing.m150Label}</span>
+              <span className="text-xs text-[#F8FAFC]">
+                {t.landing.m150Label}
+              </span>
             </div>
             <div className="rounded-xl border border-[#FBBF24] bg-amber-500/25 p-3.5 text-center backdrop-blur-xs">
               <Trophy className="mx-auto mb-1 size-4 text-[#FBBF24]" />
@@ -504,7 +512,9 @@ export const LandingPageScreen: React.FC = () => {
               onClick={() => setPermModalOpen(true)}
             >
               <ShieldCheck className="size-4" />
-              {lang === "en" ? "Request Permission" : "పర్మిషన్ రిక్వెస్ట్ చేయండి"}
+              {lang === "en"
+                ? "Request Permission"
+                : "పర్మిషన్ రిక్వెస్ట్ చేయండి"}
             </Button>
           </div>
 
@@ -514,7 +524,8 @@ export const LandingPageScreen: React.FC = () => {
                 titleEn: "Municipal Permissions",
                 titleTe: "మున్సిపల్ పర్మిషన్లు",
                 descEn: "New house & commercial building plan approvals.",
-                descTe: "కొత్త ఇల్లు మరియు కమర్షియల్ బిల్డింగ్ ప్లాన్ అనుమతులు.",
+                descTe:
+                  "కొత్త ఇల్లు మరియు కమర్షియల్ బిల్డింగ్ ప్లాన్ అనుమతులు.",
               },
               {
                 titleEn: "Gram Panchayat Permissions",
@@ -526,12 +537,14 @@ export const LandingPageScreen: React.FC = () => {
                 titleEn: "LRS Services",
                 titleTe: "LRS సేవలు",
                 descEn: "Layout Regularisation Scheme filing & processing.",
-                descTe: "లేఅవుట్ రెగ్యులరైజేషన్ (LRS) అప్లికేషన్ & ప్రాసెసింగ్.",
+                descTe:
+                  "లేఅవుట్ రెగ్యులరైజేషన్ (LRS) అప్లికేషన్ & ప్రాసెసింగ్.",
               },
               {
                 titleEn: "BRS Services",
                 titleTe: "BRS సేవలు",
-                descEn: "Building Regularisation Scheme documentation & support.",
+                descEn:
+                  "Building Regularisation Scheme documentation & support.",
                 descTe: "బిల్డింగ్ రెగ్యులరైజేషన్ (BRS) డాక్యుమెంటేషన్ సహాయం.",
               },
             ].map((srv) => (
@@ -576,7 +589,11 @@ export const LandingPageScreen: React.FC = () => {
             placeholder={lang === "en" ? "e.g., Ramesh" : "ఉదా: రమేష్"}
           />
           <FormInput
-            label={lang === "en" ? "Mobile Number (10 digits) *" : "ఫోన్ నంబర్ (10 అంకెలు) *"}
+            label={
+              lang === "en"
+                ? "Mobile Number (10 digits) *"
+                : "ఫోన్ నంబర్ (10 అంకెలు) *"
+            }
             type="tel"
             maxLength={10}
             value={permPhone}
@@ -584,7 +601,11 @@ export const LandingPageScreen: React.FC = () => {
             placeholder="9848012345"
           />
           <FormInput
-            label={lang === "en" ? "Region / Area / Village *" : "ప్రాంతం / ఏరియా / గ్రామం *"}
+            label={
+              lang === "en"
+                ? "Region / Area / Village *"
+                : "ప్రాంతం / ఏరియా / గ్రామం *"
+            }
             value={permRegion}
             onChange={(e) => setPermRegion(e.target.value)}
             placeholder={lang === "en" ? "e.g., Chandur" : "ఉదా: చండూరు"}
@@ -596,9 +617,7 @@ export const LandingPageScreen: React.FC = () => {
             options={[
               {
                 label:
-                  lang === "en"
-                    ? "Municipal Permission"
-                    : "మున్సిపల్ పర్మిషన్",
+                  lang === "en" ? "Municipal Permission" : "మున్సిపల్ పర్మిషన్",
                 value: "Municipal Permission",
               },
               {
@@ -721,10 +740,12 @@ export const LandingPageScreen: React.FC = () => {
           <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 text-[11px] text-[#94A3B8]">
             <p>
               © {new Date().getFullYear()} {displayShopName}.{" "}
-              {lang === "en" ? "All Rights Reserved." : "అన్ని హక్కులు ప్రత్యేకించబడినవి."}
+              {lang === "en"
+                ? "All Rights Reserved."
+                : "అన్ని హక్కులు ప్రత్యేకించబడినవి."}
             </p>
             <span className="rounded-md border border-white/15 bg-white/5 px-2.5 py-0.5 font-mono font-semibold text-[#FBBF24]">
-              v1.0.0
+              v1.0.1
             </span>
           </div>
         </div>

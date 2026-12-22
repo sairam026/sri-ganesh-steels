@@ -1,8 +1,10 @@
 import type { MemberTransactionRow } from "@/core/services/shopService";
-import { formatDateWithTime } from "@/shared/types/loyalty";
+import { formatDateWithTime, formatLocalYMD } from "@/shared/types/loyalty";
 
 export interface SalesExportSummary {
   amount: number;
+  paid: number;
+  due: number;
   bags: number;
   commission: number;
 }
@@ -56,8 +58,11 @@ export function exportSalesReportCsv({
       "Mobile",
       "Member Type",
       "Items",
+      "Other Item",
       "Bags/Units",
       "Amount (INR)",
+      "Paid (INR)",
+      "Due (INR)",
       "8% Comm. (INR)",
     ]
       .map(escapeCsvCell)
@@ -65,6 +70,8 @@ export function exportSalesReportCsv({
   ];
 
   for (const tx of rows) {
+    const txDue = Math.max(0, tx.dueAmount ?? 0);
+    const txPaid = Math.max(0, tx.paidAmount ?? Math.max(0, tx.amount - txDue));
     lines.push(
       [
         formatDateWithTime(tx.date, tx.createdAt),
@@ -72,8 +79,11 @@ export function exportSalesReportCsv({
         tx.memberPhone,
         tx.memberRole,
         tx.itemSummary,
+        tx.otherItemName || "-",
         tx.bags,
         tx.amount,
+        txPaid,
+        txDue,
         tx.commissionEarned ?? 0,
       ]
         .map(escapeCsvCell)
@@ -89,8 +99,11 @@ export function exportSalesReportCsv({
       "",
       "",
       `${rows.length} Bills`,
+      "",
       summary.bags,
       summary.amount,
+      summary.paid,
+      summary.due,
       summary.commission,
     ]
       .map(escapeCsvCell)
@@ -101,7 +114,7 @@ export function exportSalesReportCsv({
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
-  const todayStamp = new Date().toISOString().slice(0, 10);
+  const todayStamp = formatLocalYMD();
   link.href = url;
   link.download = `sri-ganesh-sales-${periodSlug}-${roleSlug}-${todayStamp}.csv`;
   document.body.appendChild(link);
@@ -123,8 +136,13 @@ export function exportSalesReportPdf({
   if (!win) return false;
 
   const tableRowsHtml = rows
-    .map(
-      (tx) => `
+    .map((tx) => {
+      const txDue = Math.max(0, tx.dueAmount ?? 0);
+      const txPaid = Math.max(
+        0,
+        tx.paidAmount ?? Math.max(0, tx.amount - txDue),
+      );
+      return `
       <tr>
         <td>${escapeHtml(formatDateWithTime(tx.date, tx.createdAt))}</td>
         <td>
@@ -133,15 +151,18 @@ export function exportSalesReportPdf({
         </td>
         <td><span class="role">${escapeHtml(tx.memberRole)}</span></td>
         <td>${escapeHtml(tx.itemSummary)}</td>
+        <td>${escapeHtml(tx.otherItemName || "—")}</td>
         <td class="num">${escapeHtml(tx.bags)}</td>
         <td class="num"><strong>₹${escapeHtml(tx.amount.toLocaleString("en-IN"))}</strong></td>
+        <td class="num" style="color:#059669;">₹${escapeHtml(txPaid.toLocaleString("en-IN"))}</td>
+        <td class="num" style="color:${txDue > 0 ? "#DC2626" : "#64748B"};">₹${escapeHtml(txDue.toLocaleString("en-IN"))}</td>
         <td class="num comm">${
           tx.commissionEarned > 0
             ? `₹${escapeHtml(tx.commissionEarned.toLocaleString("en-IN"))}`
             : "—"
         }</td>
-      </tr>`,
-    )
+      </tr>`;
+    })
     .join("");
 
   const html = `<!DOCTYPE html>
@@ -224,8 +245,11 @@ export function exportSalesReportPdf({
         <th>Customer / Member</th>
         <th>Type</th>
         <th>Items</th>
+        <th>Other Item</th>
         <th class="num">Bags/Units</th>
         <th class="num">Amount</th>
+        <th class="num">Paid</th>
+        <th class="num">Due</th>
         <th class="num">8% Comm.</th>
       </tr>
     </thead>
