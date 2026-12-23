@@ -63,6 +63,7 @@ export function exportSalesReportCsv({
       "Amount (INR)",
       "Paid (INR)",
       "Due (INR)",
+      "Payment",
       "8% Comm. (INR)",
     ]
       .map(escapeCsvCell)
@@ -84,6 +85,7 @@ export function exportSalesReportCsv({
         tx.amount,
         txPaid,
         txDue,
+        tx.paymentMethod || "-",
         tx.commissionEarned ?? 0,
       ]
         .map(escapeCsvCell)
@@ -104,6 +106,7 @@ export function exportSalesReportCsv({
       summary.amount,
       summary.paid,
       summary.due,
+      "",
       summary.commission,
     ]
       .map(escapeCsvCell)
@@ -156,6 +159,7 @@ export function exportSalesReportPdf({
         <td class="num"><strong>₹${escapeHtml(tx.amount.toLocaleString("en-IN"))}</strong></td>
         <td class="num" style="color:#059669;">₹${escapeHtml(txPaid.toLocaleString("en-IN"))}</td>
         <td class="num" style="color:${txDue > 0 ? "#DC2626" : "#64748B"};">₹${escapeHtml(txDue.toLocaleString("en-IN"))}</td>
+        <td>${escapeHtml(tx.paymentMethod || "—")}</td>
         <td class="num comm">${
           tx.commissionEarned > 0
             ? `₹${escapeHtml(tx.commissionEarned.toLocaleString("en-IN"))}`
@@ -250,6 +254,7 @@ export function exportSalesReportPdf({
         <th class="num">Amount</th>
         <th class="num">Paid</th>
         <th class="num">Due</th>
+        <th>Payment</th>
         <th class="num">8% Comm.</th>
       </tr>
     </thead>

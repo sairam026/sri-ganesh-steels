@@ -1,5 +1,7 @@
 export type MemberRole = "mason" | "painter" | "customer" | "";
 
+export type PaymentMethod = "Cash" | "UPI";
+
 export interface Member {
   phone: string; // 10-digit ID
   name: string;
@@ -29,6 +31,7 @@ export interface PurchaseTransaction {
   amount: number;
   paidAmount?: number;
   dueAmount?: number;
+  paymentMethod?: PaymentMethod;
   commissionEarned: number; // 8% of amount for painters
   pointsAdded: number;
 }

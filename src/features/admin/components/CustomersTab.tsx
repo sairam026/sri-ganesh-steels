@@ -18,6 +18,7 @@ import {
 import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { FormInput } from "@/shared/components/widgets/inputs/FormInput";
+import { FormDropDown } from "@/shared/components/widgets/dropdown/FormDropDown";
 import { PrimaryModal } from "@/shared/components/widgets/Modal/PrimaryModal";
 import {
   PaginationBar,
@@ -49,6 +50,7 @@ import {
   STAMPS_FOR_REWARD,
   type Member,
   type MemberRole,
+  type PaymentMethod,
   type PurchaseTransaction,
   type RewardRedemption,
   type SiteSettings,
@@ -97,6 +99,8 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
   const [editTxBags, setEditTxBags] = useState("0");
   const [editTxAmount, setEditTxAmount] = useState("0");
   const [editTxPaid, setEditTxPaid] = useState("0");
+  const [editTxPaymentMethod, setEditTxPaymentMethod] =
+    useState<PaymentMethod>("Cash");
   const [editTxPoints, setEditTxPoints] = useState("0");
   const [editTxApplyComm, setEditTxApplyComm] = useState(false);
   const [savingTxEdit, setSavingTxEdit] = useState(false);
@@ -118,6 +122,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
       tx.paidAmount ?? Math.max(0, (tx.amount ?? 0) - existingDue),
     );
     setEditTxPaid(String(existingPaid));
+    setEditTxPaymentMethod(tx.paymentMethod ?? "Cash");
     setEditTxPoints(String(tx.pointsAdded ?? 0));
     setEditTxApplyComm((tx.commissionEarned ?? 0) > 0);
   };
@@ -154,6 +159,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
         bags: parsedBags,
         amount: parsedAmount,
         paidAmount: parsedPaid,
+        paymentMethod: editTxPaymentMethod,
         pointsAdded: parsedPoints,
         applyPainterCommission: editTxApplyComm,
       });
@@ -645,6 +651,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                       <TableHead>{t.customer.colAmount}</TableHead>
                       <TableHead>{lang === "en" ? "Paid" : "చెల్లించినది"}</TableHead>
                       <TableHead>{lang === "en" ? "Due" : "బాకీ"}</TableHead>
+                      <TableHead>{lang === "en" ? "Payment" : "విధానం"}</TableHead>
                       {selectedMember.role === "painter" && (
                         <TableHead>{t.customer.colCommission}</TableHead>
                       )}
@@ -681,6 +688,9 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                           }`}
                         >
                           ₹{txDue.toLocaleString("en-IN")}
+                        </TableCell>
+                        <TableCell className="font-semibold text-[#0F294A]">
+                          {tx.paymentMethod || "—"}
                         </TableCell>
                         {selectedMember.role === "painter" && (
                           <TableCell className="font-bold text-[#DB2777]">
@@ -797,7 +807,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
               onChange={(e) => setEditTxPoints(e.target.value)}
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             <FormInput
               label={lang === "en" ? "Paid (₹)" : "చెల్లించినది (₹)"}
               type="number"
@@ -821,6 +831,15 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                 ),
               )}
               className="bg-[#F8FAFC] font-bold text-[#DC2626]"
+            />
+            <FormDropDown
+              label={lang === "en" ? "Payment Method" : "చెల్లింపు విధానం"}
+              value={editTxPaymentMethod}
+              onValueChange={(v) => setEditTxPaymentMethod(v as PaymentMethod)}
+              options={[
+                { label: lang === "en" ? "Cash" : "నగదు (Cash)", value: "Cash" },
+                { label: "UPI", value: "UPI" },
+              ]}
             />
           </div>
 

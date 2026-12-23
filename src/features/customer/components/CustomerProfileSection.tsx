@@ -269,6 +269,7 @@ export const CustomerProfileSection: React.FC<CustomerProfileSectionProps> = ({
                   <TableHead>{t.customer.colAmount}</TableHead>
                   <TableHead>{lang === "en" ? "Paid" : "చెల్లించినది"}</TableHead>
                   <TableHead>{lang === "en" ? "Due" : "బాకీ"}</TableHead>
+                  <TableHead>{lang === "en" ? "Payment" : "విధానం"}</TableHead>
                   {member.role === "painter" && (
                     <TableHead>{t.customer.colCommission}</TableHead>
                   )}
@@ -302,6 +303,9 @@ export const CustomerProfileSection: React.FC<CustomerProfileSectionProps> = ({
                       }`}
                     >
                       ₹{txDue.toLocaleString("en-IN")}
+                    </TableCell>
+                    <TableCell className="font-semibold text-[#0F294A]">
+                      {tx.paymentMethod || "—"}
                     </TableCell>
                     {member.role === "painter" && (
                       <TableCell className="font-bold text-[#DB2777]">

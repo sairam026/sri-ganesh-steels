@@ -22,6 +22,7 @@ import {
   formatLocalYMD,
   type Member,
   type MemberRole,
+  type PaymentMethod,
   type SiteSettings,
 } from "@/shared/types/loyalty";
 import { openMemberWhatsApp } from "@/shared/utils/helpers/whatsapp";
@@ -123,6 +124,7 @@ export const MultiItemBillingForm: React.FC<MultiItemBillingFormProps> = ({
   // Payment & Points
   const [paidAmount, setPaidAmount] = useState("0");
   const [paidManuallyEdited, setPaidManuallyEdited] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Cash");
   const [pointsAdded, setPointsAdded] = useState("0");
   const [saving, setSaving] = useState(false);
 
@@ -216,6 +218,7 @@ export const MultiItemBillingForm: React.FC<MultiItemBillingFormProps> = ({
     setOtherRate("");
     setPaidAmount("0");
     setPaidManuallyEdited(false);
+    setPaymentMethod("Cash");
     setPointsAdded("0");
   };
 
@@ -410,6 +413,7 @@ export const MultiItemBillingForm: React.FC<MultiItemBillingFormProps> = ({
         amount: totalBillAmount,
         paintAmount: totalPaintAmount,
         paidAmount: effectivePaid,
+        paymentMethod,
         pointsAdded: numPoints,
       });
 
@@ -432,7 +436,7 @@ export const MultiItemBillingForm: React.FC<MultiItemBillingFormProps> = ({
             `*శ్రీ గణేష్ స్టీల్స్ అండ్ సిమెంట్* (చండూరు) నుండి మీ బిల్ వివరాలు:\n\n` +
             `${itemLines}\n\n` +
             `💰 మొత్తం బిల్: *₹${totalBillAmount.toLocaleString("en-IN")}*\n` +
-            `✅ చెల్లించినది: *₹${effectivePaid.toLocaleString("en-IN")}*\n` +
+            `✅ చెల్లించినది (${paymentMethod}): *₹${effectivePaid.toLocaleString("en-IN")}*\n` +
             (dueAmount > 0
               ? `⏳ బాకీ: *₹${dueAmount.toLocaleString("en-IN")}*\n`
               : "") +
@@ -861,8 +865,8 @@ export const MultiItemBillingForm: React.FC<MultiItemBillingFormProps> = ({
         </div>
       )}
 
-      {/* Totals + Paid + Due + Points */}
-      <div className="grid gap-3 rounded-xl border border-[#CBD5E1] bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Totals + Paid + Due + Payment Method + Points */}
+      <div className="grid gap-3 rounded-xl border border-[#CBD5E1] bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-3">
           <span className="text-xs font-bold text-[#64748B]">
             {lang === "en" ? "Total Amount (మొత్తం)" : "మొత్తం బిల్ (₹)"}
@@ -902,6 +906,16 @@ export const MultiItemBillingForm: React.FC<MultiItemBillingFormProps> = ({
             ₹{dueAmount.toLocaleString("en-IN")}
           </strong>
         </div>
+
+        <FormDropDown
+          label={lang === "en" ? "Payment Method" : "చెల్లింపు విధానం"}
+          value={paymentMethod}
+          onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}
+          options={[
+            { label: lang === "en" ? "Cash" : "నగదు (Cash)", value: "Cash" },
+            { label: "UPI", value: "UPI" },
+          ]}
+        />
 
         <FormInput
           label={t.admin.pointsLabel}

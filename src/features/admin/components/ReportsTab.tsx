@@ -365,6 +365,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
                   <TableHead>{t.customer.colAmount}</TableHead>
                   <TableHead>{lang === "en" ? "Paid" : "చెల్లించినది"}</TableHead>
                   <TableHead>{lang === "en" ? "Due" : "బాకీ"}</TableHead>
+                  <TableHead>{lang === "en" ? "Payment" : "విధానం"}</TableHead>
                   <TableHead>{t.customer.colCommission}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -418,6 +419,9 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ transactions }) => {
                       }`}
                     >
                       ₹{txDue.toLocaleString("en-IN")}
+                    </TableCell>
+                    <TableCell className="font-semibold text-[#0F294A]">
+                      {tx.paymentMethod || "—"}
                     </TableCell>
                     <TableCell className="font-bold text-[#DB2777]">
                       {tx.commissionEarned > 0

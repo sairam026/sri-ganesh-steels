@@ -20,6 +20,7 @@ import {
   type BookingStatus,
   type Member,
   type MemberRole,
+  type PaymentMethod,
   type PermissionRequest,
   type PermissionRequestStatus,
   type Product,
@@ -328,6 +329,7 @@ export async function recordCustomerPurchase(params: {
   amount: number;
   paintAmount?: number;
   paidAmount?: number;
+  paymentMethod?: PaymentMethod;
   pointsAdded: number;
 }): Promise<Member> {
   const cleanPhone = params.phone.replace(/\D/g, "");
@@ -425,6 +427,7 @@ export async function recordCustomerPurchase(params: {
       amount: params.amount,
       paidAmount: paid,
       dueAmount: due,
+      paymentMethod: params.paymentMethod ?? "Cash",
       commissionEarned,
       pointsAdded: params.pointsAdded,
     });
@@ -443,6 +446,7 @@ export async function updateCustomerTransaction(params: {
   bags: number;
   amount: number;
   paidAmount?: number;
+  paymentMethod?: PaymentMethod;
   pointsAdded: number;
   applyPainterCommission: boolean;
 }): Promise<Member> {
@@ -538,6 +542,8 @@ export async function updateCustomerTransaction(params: {
           amount: newAmount,
           paidAmount: newPaid,
           dueAmount: newDue,
+          paymentMethod:
+            params.paymentMethod ?? existingTx.paymentMethod ?? "Cash",
           commissionEarned: newCommission,
           pointsAdded: newPoints,
         },
